@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HUST News RAG</title>
+  <meta name="description" content="Chatbot hỏi đáp tin tức Đại học Bách khoa Hà Nội bằng RAG">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23b3182c'/><text x='16' y='22' font-size='16' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'>B</text></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="icon-btn only-mobile" id="btn-menu" aria-label="Mở menu">☰</button>
+  <div class="brand">
+    <span class="brand-mark">B</span>
+    <div>
+      <div class="brand-name">HUST News RAG</div>
+      <div class="brand-sub">Hỏi đáp tin tức Đại học Bách khoa Hà Nội</div>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="chat" role="tab">Hỏi đáp</button>
+    <button class="tab" data-tab="articles" role="tab">Bài viết</button>
+    <button class="tab" data-tab="system" role="tab">Hệ thống</button>
+  </nav>
+  <button class="icon-btn" id="btn-theme" aria-label="Đổi giao diện sáng/tối" title="Sáng / tối">◐</button>
+</header>
+
+<!-- ============================== HỎI ĐÁP ============================== -->
+<section class="view active" id="view-chat">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-block">
+      <div class="side-title">Mô hình ngôn ngữ</div>
+      <div class="provider-list" id="provider-list"></div>
+    </div>
+    <div class="side-block">
+      <div class="side-title">Bộ lọc tìm kiếm</div>
+      <label class="field"><span>Chuyên mục</span>
+        <select id="f-category"><option value="">Tất cả chuyên mục</option></select>
+      </label>
+      <div class="row2">
+        <label class="field"><span>Từ ngày</span><input type="date" id="f-from"></label>
+        <label class="field"><span>Đến ngày</span><input type="date" id="f-to"></label>
+      </div>
+      <button class="link-btn" id="btn-clear-filter">Xoá bộ lọc</button>
+    </div>
+    <div class="side-block">
+      <div class="side-title">Tuỳ chọn</div>
+      <label class="switch"><input type="checkbox" id="o-decompose"><span>Tách câu hỏi nhiều ý</span></label>
+      <label class="switch"><input type="checkbox" id="o-verify"><span>Soát lại câu trả lời</span></label>
+      <label class="field"><span>Số đoạn tài liệu: <b id="o-k-val">5</b></span>
+        <input type="range" id="o-k" min="3" max="10" value="5">
+      </label>
+    </div>
+    <button class="btn ghost full" id="btn-new-chat">＋ Cuộc trò chuyện mới</button>
+    <div class="data-card" id="data-card">Đang tải…</div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="chat">
+    <div class="messages" id="messages">
+      <div class="empty" id="empty">
+        <h1>Hỏi gì về tin tức Bách khoa?</h1>
+        <p>Bot chỉ trả lời dựa trên các bài viết đã thu thập từ hust.edu.vn và luôn kèm link bài nguồn.</p>
+        <div class="suggestions" id="suggestions"></div>
+      </div>
+    </div>
+    <form class="composer" id="composer">
+      <textarea id="input" rows="1" placeholder="Nhập câu hỏi về tin tức Bách khoa…" title="Enter để gửi, Shift+Enter để xuống dòng" maxlength="2000"></textarea>
+      <button class="btn primary" id="btn-send" type="submit" aria-label="Gửi">Gửi</button>
+    </form>
+    <div class="composer-hint" id="composer-hint"></div>
+  </main>
+</section>
+
+<!-- ============================== BÀI VIẾT ============================== -->
+<section class="view" id="view-articles">
+  <div class="page">
+    <div class="page-head">
+      <h2>Dữ liệu đã thu thập</h2>
+      <span class="muted" id="a-total"></span>
+    </div>
+    <div class="toolbar">
+      <input type="search" id="a-q" placeholder="Tìm theo tiêu đề hoặc nội dung…">
+      <select id="a-category"><option value="">Tất cả chuyên mục</option></select>
+    </div>
+    <div class="article-list" id="a-list"></div>
+    <div class="pager" id="a-pager"></div>
+  </div>
+</section>
+
+<!-- ============================== HỆ THỐNG ============================== -->
+<section class="view" id="view-system">
+  <div class="page">
+    <div class="page-head"><h2>Hệ thống</h2></div>
+    <div class="cards" id="sys-cards"></div>
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h3>Cập nhật dữ liệu</h3>
+          <p class="muted" id="sched-info"></p>
+        </div>
+        <div class="update-actions">
+          <input type="password" id="admin-token" placeholder="Admin token" hidden>
+          <button class="btn primary" id="btn-update">Cập nhật ngay</button>
+        </div>
+      </div>
+      <div class="update-state" id="update-state"></div>
+      <pre class="log" id="update-log">(chưa có log)</pre>
+    </div>
+    <div class="panel">
+      <h3>Cấu hình tìm kiếm</h3>
+      <dl class="kv" id="sys-config"></dl>
+    </div>
+  </div>
+</section>
+
+<!-- Xem bài -->
+<dialog id="article-dialog">
+  <div class="dialog-head">
+    <div>
+      <div class="muted" id="d-meta"></div>
+      <h3 id="d-title"></h3>
+    </div>
+    <button class="icon-btn" id="d-close" aria-label="Đóng">✕</button>
+  </div>
+  <div class="dialog-body" id="d-body"></div>
+  <div class="dialog-foot"><a id="d-link" target="_blank" rel="noopener" class="btn ghost">Mở bài gốc ↗</a></div>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

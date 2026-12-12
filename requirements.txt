@@ -1,0 +1,14 @@
+# Cài torch bản CPU trước (nhẹ hơn nhiều so với bản CUDA):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+python-dotenv>=1.0
+numpy>=1.26
+pyvi>=0.1.1
+pdfplumber>=0.11   # đọc chữ + bảng trong PDF đính kèm
+python-docx>=1.1   # đọc file Word (.docx) đính kèm
+sentence-transformers>=3.0
+openai>=1.40
+fastapi>=0.110
+uvicorn>=0.29

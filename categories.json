@@ -1,0 +1,17 @@
+[
+  {"name": "70 năm Bách khoa", "url": "https://hust.edu.vn/vi/news/tag/chào-mừng-kỷ-niệm-70-năm-thành-lập-đại-học-bách-khoa-hà-nội", "limit": 50},
+  {"name": "Tin tức - sự kiện", "url": "https://hust.edu.vn/vi/news/tin-tuc-su-kien/", "limit": 50},
+  {"name": "Hoạt động chung", "url": "https://hust.edu.vn/vi/news/hoat-dong-chung/", "limit": 50},
+  {"name": "Tuyển sinh - Đào tạo - Công tác sinh viên", "url": "https://hust.edu.vn/vi/news/tuyen-sinh-dao-tao-cong-tac-sinh-vien/", "limit": 50},
+  {"name": "Khoa học - Công nghệ - ĐMST", "url": "https://hust.edu.vn/vi/news/khoa-hoc-cong-nghe-dmst/", "limit": 50},
+  {"name": "Hợp tác - Đối ngoại - Truyền thông", "url": "https://hust.edu.vn/vi/news/hop-tac-doi-ngoai-truyen-thong/", "limit": 50},
+  {"name": "Công tác Đảng và Đoàn thể", "url": "https://hust.edu.vn/vi/news/cong-tac-dang-va-doan-the/", "limit": 50},
+  {"name": "Kiểm định - Xếp hạng", "url": "https://hust.edu.vn/vi/news/kiem-dinh-xep-hang/", "limit": 50},
+  {"name": "Bách khoa trên Báo chí", "url": "https://hust.edu.vn/vi/news/bach-khoa-tren-bao-chi/", "limit": 50},
+  {"name": "Thông báo chung", "url": "https://hust.edu.vn/vi/su-kien-noi-bat/thong-bao-chung/", "limit": 50},
+  {"name": "Sự kiện nổi bật - Tuyển sinh - Đào tạo", "url": "https://hust.edu.vn/vi/su-kien-noi-bat/tuyen-sinh-dao-tao-cong-tac-sinh-vien/", "limit": 50},
+  {"name": "Tổ chức - Nhân sự - Tuyển dụng", "url": "https://hust.edu.vn/vi/su-kien-noi-bat/to-chuc-nhan-su-tuyen-dung/", "limit": 50},
+  {"name": "Sự kiện nổi bật - Khoa học - Công nghệ", "url": "https://hust.edu.vn/vi/su-kien-noi-bat/khoa-hoc-cong-nghe-dmst/", "limit": 50},
+  {"name": "Sự kiện nổi bật - Hợp tác đối ngoại", "url": "https://hust.edu.vn/vi/su-kien-noi-bat/hop-tac-doi-ngoai-truyen-thong/", "limit": 50},
+  {"name": "Sự kiện nổi bật - Công tác Đảng - Đoàn thể", "url": "https://hust.edu.vn/vi/su-kien-noi-bat/cong-tac-dang-doan-the/", "limit": 50}
+]

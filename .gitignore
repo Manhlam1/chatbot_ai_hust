@@ -1,0 +1,21 @@
+# Bí mật
+.env
+
+# Môi trường ảo, cache model / pip
+.venv/
+venv/
+env/
+.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dữ liệu crawl & chỉ mục: tự tạo lại bằng `python update.py`
+data/
+logs/
+
+# IDE / hệ điều hành
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
