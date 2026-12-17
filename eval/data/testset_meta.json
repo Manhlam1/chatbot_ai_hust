@@ -1,0 +1,40 @@
+{
+  "created_at": "2026-12-16T16:32:06+00:00",
+  "seed": 42,
+  "judge_model": "gpt-6.1-terra",
+  "db_stats": {
+    "articles": 407,
+    "chunks": 3215,
+    "embedded": 3215,
+    "index_version": 1,
+    "embed_model": "intfloat/multilingual-e5-small",
+    "date_min": "2016-08-04",
+    "date_max": "2026-12-15",
+    "chunks_by_kind": {
+      "attachment": 732,
+      "table": 1369,
+      "text": 1114
+    },
+    "attachments": {
+      "total": 451,
+      "processed": 451,
+      "by_status": {
+        "error": 2,
+        "no_text": 52,
+        "ok": 370,
+        "too_large": 1,
+        "unsupported": 26
+      }
+    }
+  },
+  "total_items": 130,
+  "by_qtype": {
+    "table": 21,
+    "number": 25,
+    "attachment": 20,
+    "factoid": 34,
+    "multi": 10,
+    "unanswerable": 20
+  },
+  "testset_path": "D:\\Chatbot_HustVA\\eval\\data\\testset.jsonl"
+}
