@@ -121,7 +121,7 @@
     $$S_{\text{final}}(d) = 0{,}7 \cdot \tilde{S}_{\text{rerank}}(d) + 0{,}3 \cdot \tilde{S}_{\text{hybrid}}(d)$$
   - **Ưu tiên bài mới:** Cộng thêm $0{,}15 \cdot 0{,}5^{\text{age}/60}$ với câu hỏi có yếu tố thời gian (*gần đây, mới nhất*).
   - **Đa dạng nguồn:** Tối đa 2 đoạn/bài (ngoại lệ điểm $\ge 0{,}8$ cho bảng dài); lấy xoay vòng khi có nhiều câu con.
-- **Ghi chú thuyết trình:** Nhấn mạnh tốc độ: tắt Rerank chỉ mất 0,13s/câu, còn bật Rerank tăng Hit@1 nhóm bảng biểu thêm +14,3% và đạt MRR 0,916.
+- **Ghi chú thuyết trình:** Tắt Rerank rút thời gian tìm kiếm trên CPU xuống 0,13 s/câu; bật Rerank cho xu hướng tăng Hit@1 nhóm bảng 14,3 điểm phần trăm (18/21 so với 15/21) và đạt MRR 0,916 ở chế độ truy xuất đơn.
 
 ---
 
@@ -138,29 +138,26 @@
 
 ---
 
-### Slide 8 — Giao diện Web & Triển khai cục bộ trên RTX 4060 8 GB
-- **Bố cục:** Lưới 3 ảnh rõ ràng:
-  - Bên trái (lớn, chiếm 55%): `docs/figures/ui_chat_answer.png`
-  - Bên phải trên (45%): `docs/figures/ui_system.png`
-  - Bên phải dưới (45%): `docs/figures/rtx4060_gpu_proof.png`
+### Slide 8 — Giao diện web và khả năng chuyển đổi mô hình
+- **Bố cục:** Chia 2 ảnh lớn cạnh nhau (`ui_chat_answer.png` bên trái, `ui_system.png` bên phải). *(Ảnh `rtx4060_gpu_proof.png` không đưa vào báo cáo chính thức vì chụp lúc GPU nghỉ; chỉ dùng khi cần minh họa màn hình lệnh `ollama ps`.)*
 - **Chữ đặt lên slide (dải chú thích gọn phía dưới):**
-  - **FastAPI + SSE streaming:** chữ hiện theo luồng thời gian thực; 3 tab (*Hỏi đáp · Bài viết · Hệ thống*), lọc chuyên mục/ngày, đổi qua lại Ollama / API, lịch tự cập nhật 12:00 hằng ngày.
-  - **Vận hành trên RTX 4060 8 GB:** `qwen2.5:7b` (4,7 GB) chạy **`100% GPU`** (~5,0 GB VRAM ở ngữ cảnh 4096 song song OBS; ~6,2 GB ở ngữ cảnh 8192); `e5-small` và `CrossEncoder` chạy trên CPU để không tranh VRAM với LLM.
-- **Ghi chú thuyết trình:** Đây là điểm chuyển tự nhiên sang mở video demo (hoặc minh hoạ trực tiếp) nếu hội đồng muốn xem ngay.
+  - **FastAPI + SSE streaming:** hiển thị câu trả lời theo luồng; 3 thẻ (*Hỏi đáp · Bài viết · Hệ thống*), lọc chuyên mục/ngày, bấm `[n]` xem đoạn nguồn và điểm số từng tầng.
+  - **Chuyển đổi linh hoạt Ollama / API:** ảnh minh họa chế độ API (`gpt-4.1-mini`, lịch tự động tắt) trên máy chỉ có CPU; trên máy có GPU 8 GB, chọn `Qwen2.5-7B` cục bộ ngay trên thanh chọn mô hình và có thể bật lịch tự cập nhật lúc 12:00.
+- **Ghi chú thuyết trình:** Đây là điểm chuyển tự nhiên sang mở video demo chạy thực tế trên máy có GPU.
 
 ---
 
 ## Phần 3 — Đánh giá định lượng & Phân tích lỗi (Slide 9–14 · ~5 phút)
 
 ### Slide 9 — Thiết kế thực nghiệm & Bộ kiểm thử 130 câu
-- **Bố cục:** Trái (60%) đặt hình phân bố testset; Phải (40%) đặt 4 bullet ngắn.
+- **Bố cục:** Trái (60%) đặt hình phân bố testset; Phải (40%) đặt 4 ý ngắn.
 - **Hình cần chèn:** `docs/figures/fig5_testset_dist.png`
 - **Chữ đặt lên slide (cột phải):**
-  - **Môi trường đo đồng nhất:** Tất cả **7 cấu hình** chạy trên cùng máy Windows gắn **NVIDIA GeForce RTX 4060 Laptop GPU (8 GB, CUDA 13.2)**; `eval/test_metrics.py` đạt **7/7 PASS**.
-  - **Bộ test 130 câu (`seed=42`):** Sinh từ snapshot `hust.db` (407 bài / 3.215 đoạn), lọc đoạn `< 60` từ, **0/130 câu** dính từ phụ thuộc ngày chạy.
-  - **110 câu có đáp án:** `factoid` (34), `number` (25), `table` (21), `attachment` (20), `multi` (10 câu ghép 2 bài khác nhau).
-  - **20 câu không có đáp án:** **15 câu bẫy gần đúng (`near_miss`)** hỏi chi tiết không có trong một bài thật + 5 câu ngoài phạm vi (`out_of_scope`).
-- **Ghi chú thuyết trình:** Nhấn mạnh giá trị của 15 câu `near_miss`: bot vẫn tìm ra bài viết rất liên quan nên nếu không cẩn thận rất dễ suy diễn/bịa đặt thay vì từ chối.
+  - **Môi trường đo đồng nhất:** Tất cả 7 cấu hình chạy trên cùng máy Windows gắn GPU **NVIDIA GeForce RTX 4060 Laptop (8 GB VRAM)**; embedding và cross-encoder chạy trên CPU để nhường trọn 8 GB VRAM cho Qwen2.5-7B.
+  - **110 câu có đáp án (`seed=42`):** `factoid` (34), `number` (25), `table` (21), `attachment` (20), `multi` (10 câu ghép hai bài dạng *"A và B?"*).
+  - **20 câu không có đáp án:** **15 câu bẫy gần đúng (`near_miss`)** + 5 câu ngoài phạm vi (`out_of_scope`).
+  - **Lưu ý minh bạch:** Cùng mô hình `gpt-6.1-terra` sinh câu hỏi và chấm điểm; khuôn *"A và B?"* của `multi` trùng điều kiện kích hoạt `" và "` của bộ tách câu.
+- **Ghi chú thuyết trình:** Nêu thẳng hai hạn chế thiết kế ngay từ đầu để thấy nhóm đánh giá trung thực và có căn cứ.
 
 ---
 
@@ -168,88 +165,83 @@
 - **Bố cục:** 3 thẻ cột đứng cạnh nhau (Xanh Navy — Đỏ — Xanh ngọc).
 - **Chữ đặt lên slide:**
   - **Tầng 1 — Truy xuất (Tự động · 110 câu):**
-    - `Hit@1`, `Hit@5`: tỉ lệ tìm trúng ít nhất 1 bài nguồn đúng.
-    - `MRR`: ưu tiên bài nguồn đúng đứng hạng #1.
-    - `Recall@5`: tỉ lệ tìm đủ bài nguồn (đặc biệt cho nhóm `multi` cần 2 bài).
-  - **Tầng 2 — Sinh câu trả lời (Judge + Tự động):**
-    - Giám khảo độc lập **OpenAI `gpt-6.1-terra`** (khác họ và mạnh hơn Qwen 7B để giảm thiên vị tự chấm).
-    - `Correctness` (0–2 → báo cáo **Accuracy** = % đạt 2/2) & `Faithfulness` (0–2).
+    - `Hit@1`, `Hit@5` **theo bài** và **`Hit@5` theo đoạn (`gold_chunk_ids`)**.
+    - `MRR` (ưu tiên bài đúng ở hạng #1) và `Recall@5` (cho nhóm `multi`).
+  - **Tầng 2 — Sinh câu trả lời (Chấm tự động + Chỉ số từ):**
+    - Mô hình chấm tự động **`gpt-6.1-terra`** (khác họ với Qwen2.5-7B): chấm `Correctness` (0–2 → tỷ lệ đúng đủ ý `corr=2`) và `Faithfulness` (0–2).
     - Chỉ số tự động: `Token F1`, `Number Recall`, `Citation Precision`.
-  - **Tầng 3 — Khả năng từ chối (Tự động):**
-    - `Refusal F1` trên nhóm `unanswerable`.
-    - `False Refusal Rate`: tỉ lệ câu có đáp án nhưng bot từ chối nhầm.
-- **Ghi chú thuyết trình:** Tách 3 tầng giúp chẩn đoán đúng bệnh: khi câu trả lời sai, ta biết ngay là do tìm nhầm tài liệu hay do LLM đọc sai tài liệu đã tìm đúng.
+  - **Tầng 3 — Từ chối & Kiểm định (Tự động):**
+    - `Refusal F1` và `False Refusal Rate`; so sánh cặp bằng **kiểm định McNemar hai phía chính xác**.
+- **Ghi chú thuyết trình:** Đo thêm Hit@5 ở mức đoạn giúp phân biệt chính xác lỗi tìm trượt đoạn trong PDF dài với lỗi đọc bảng của Qwen2.5-7B.
 
 ---
 
-### Slide 11 — Kết quả 1: Ablation tầng Tìm kiếm (4 cấu hình)
-- **Bố cục:** 70% phía trên chèn hình; 30% phía dưới đặt 3 bullet chốt kết quả.
+### Slide 11 — Kết quả 1: Thí nghiệm loại bỏ thành phần ở tầng tìm kiếm
+- **Bố cục:** 70% phía trên chèn hình; 30% phía dưới đặt 3 ý chốt kết quả (kèm số câu và p-value).
 - **Hình cần chèn:** `docs/figures/fig6_retrieval_ablation.png`
 - **Chữ đặt lên slide (dưới hình):**
-  - **Vector thuần yếu nhất** (`Hit@5 = 92,7%`, `MRR = 0,852`, `multi Rec@5 = 55%`) do tin HUST nhiều tên riêng, mã ngành (`IT-E7`, `IT-E10`) và tên tệp PDF.
-  - **Hybrid + Rerank đạt MRR cao nhất (0,916):** dù `retr_bm25` nhỉnh hơn đúng 1 câu ở Hit@5 (`98,2%` vs `97,3%`), Hybrid xếp bài đúng lên #1 đều hơn (`factoid` **97,1%**, `table` **85,7%**, `attachment` **85,0%**).
-  - **Đánh đổi của Cross-Encoder Rerank:** tăng `table Hit@1` thêm **+14,3%** (`71,4% → 85,7%`), nhưng tắt Rerank chạy chỉ **0,13s/câu** (nhanh gấp **18×** so với `2,40s`, vẫn giữ `Hit@5 = 97,3%`).
-- **Ghi chú thuyết trình:** Vì cả 4 cấu hình đo trên cùng một CPU, độ chênh 18× phản ánh chính xác chi phí thực tế của Cross-Encoder.
+  - **Vector thuần thấp nhất:** Hit@5 bài **92,7% (102/110)**, Hit@5 đoạn **78,2% (86/110)**; thua tìm kiếm lai 10 câu ở mức đoạn (**87,3%, 96/110**, McNemar **$p = 0{,}0063$**).
+  - **BM25 vs Hybrid (+ Rerank):** BM25 nhỉnh hơn 1 câu ở Hit@5 (108/110 bài; 97/110 đoạn); Hybrid đạt **MRR cao hơn (0,916 vs 0,908)** và nhỉnh hơn 1 câu ở Hit@1 trên `factoid` (33/34), `attachment` (17/20), `table` (18/21) ($p = 0{,}453$).
+  - **Bật/tắt Cross-Encoder:** tắt Rerank giữ Hit@5 bài 97,3%, Hit@5 đoạn giảm 3 câu (96 → 93), `table` Hit@1 giảm **14,3 điểm phần trăm** (18/21 → 15/21, $p = 0{,}250$), nhưng thời gian giảm từ **2,40 s → 0,13 s/câu**.
+- **Ghi chú thuyết trình:** Chênh lệch có ý nghĩa thống kê rõ nhất nằm giữa tìm kiếm lai và vector thuần ở mức đoạn ($p = 0{,}0063$).
 
 ---
 
-### Slide 12 — Kết quả 2: Ablation đường ống Qwen 2.5 7B trên RTX 4060
-- **Bố cục:** 70% phía trên chèn hình; 30% phía dưới chia 2 hộp kết luận (`QUERY_DECOMPOSE` vs `VERIFY_ANSWER`).
+### Slide 12 — Kết quả 2: Thí nghiệm loại bỏ thành phần ở quy trình Qwen2.5-7B
+- **Bố cục:** 70% phía trên chèn hình; 30% phía dưới chia 2 hộp kết luận.
 - **Hình cần chèn:** `docs/figures/fig7_qwen_ablation.png`
 - **Chữ đặt lên slide (2 hộp dưới hình):**
-  - **Hộp trái — Tác động của `QUERY_DECOMPOSE`:**
-    - Đẩy `multi` Recall@5 từ **70% → 100%**, tăng **Accuracy gấp 4× (10% → 40%)**, giảm từ chối nhầm (**9,1% → 7,3%**).
-    - *Đánh đổi:* chậm thêm `2,39s` (`4,33s → 6,72s`) và làm tụt `table` (**57,1% → 42,9%**) do lọc chuỗi `" và "` tách nhầm tên đơn vị.
-  - **Hộp phải — Tác động của `VERIFY_ANSWER`:**
-    - Chậm nhất (**8,05s/câu**), Faithfulness chỉ nhích nhẹ (`76,2% → 78,8%`), nhưng **Accuracy giảm từ 75,4% xuống 73,8%**.
-    - Khẳng định quyết định **tắt mặc định `VERIFY_ANSWER`** với mô hình 7B.
-- **Ghi chú thuyết trình:** Cấu hình mặc định (`qwen_default`) đạt Accuracy cao nhất **75,4%** (98/130) và Refusal F1 **78,3%** với tốc độ trung bình **6,72s/câu** (trung vị 5,38s).
+  - **Hộp trái — Bật vs tắt bước tách câu:**
+    - `multi` tăng từ **1/10 → 4/10** (tìm đủ 2 đoạn nguồn 4/10 → 10/10); từ chối nhầm giảm 10/110 → 8/110.
+    - `table` giảm **14,3 điểm phần trăm** (**12/21 → 9/21**) do tách nhầm tên đơn vị chứa `" và "`.
+    - Tính chung 130 câu chỉ chênh **1 câu** (**98/130 vs 97/130**, $p = 1{,}00$), thời gian tăng **4,33 s → 6,72 s/câu** → chưa đủ cơ sở kết luận cải thiện tổng thể ở cỡ mẫu này.
+  - **Hộp phải — Bật bước tự soát:**
+    - Chậm nhất (**8,05 s/câu**), đúng đủ ý giảm **98/130 → 96/130** ($p = 0{,}774$), Faithfulness **78,8%** vẫn thấp hơn cấu hình tắt tách câu (**79,2%**).
+    - Từ chối không có đáp án đều đạt **18/20 (90,0%)**: `out_of_scope` **5/5** và `near_miss` **13/15 (86,7%)**.
+- **Ghi chú thuyết trình:** Cấu hình mặc định đạt 75,4% đúng đủ ý (MRR mức bài 0,905); tắt tách câu đạt 74,6% nhưng nhanh hơn (4,33 s/câu) và nhóm bảng cao hơn (12/21).
 
 ---
 
-### Slide 13 — Khoảng cách Tìm kiếm vs Trả lời theo loại câu hỏi
-- **Bố cục:** Chèn biểu đồ ngang chiếm gần toàn bộ slide; đặt 1 dòng tóm tắt KPI ở góc trên hoặc dưới.
+### Slide 13 — Đối chiếu Hit@5 bài, Hit@5 đoạn và tỷ lệ trả lời đúng
+- **Bố cục:** Chèn biểu đồ ngang 3 thanh chiếm phần lớn slide; đặt 3 ý phân tích ngắn ở dưới.
 - **Hình cần chèn:** `docs/figures/fig8_hit_vs_accuracy.png`
 - **Chữ đặt lên slide:**
-  - **Nhóm đạt kết quả tốt:** `factoid` **91,2%** · `unanswerable` **90,0%** (18/20) · `number` **88,0%** · `attachment` **70,0%**.
-  - **Điểm nghẽn lộ rõ:** Bộ tìm kiếm đạt **92–100%** ở mọi nhóm, nhưng Qwen 7B bị hụt **57,1%** ở nhóm `table` (**42,9%** vs 100%) và **60,0%** ở nhóm `multi` (**40,0%** vs 100%).
-  - **Tốc độ sử dụng thực tế trên RTX 4060:** **4,33s** (tắt decompose) đến **6,72s/câu** (mặc định), kết hợp SSE streaming nên chữ hiện sớm.
-- **Ghi chú thuyết trình:** Biểu đồ này trả lời trực tiếp câu hỏi "hệ thống tốt ở đâu và yếu ở đâu": điểm yếu không nằm ở tầng tìm kiếm mà nằm ở năng lực đọc bảng và tổng hợp nhiều ý của model 7B.
+  - **Nhóm đạt tốt:** `factoid` **91,2% (31/34)** · `number` **88,0% (22/25)** · không đáp án **90,0% (18/20; riêng bẫy `near_miss` 13/15 = 86,7%)**.
+  - **Nhóm `attachment` (14/20 = 70,0%):** Hit@5 bài 95,0% nhưng **Hit@5 đoạn chỉ 60,0% (12/20)** — trong 6 ca lỗi có **4 ca trượt đoạn trong PDF dài**, chỉ 1 ca sai trên đoạn đúng.
+  - **Nhóm `table` (9/21 = 42,9% mặc định; 12/21 = 57,1% tắt tách câu):** Hit@5 đoạn đạt **90,5% (19/21)**; ở mặc định có **10/12 ca lỗi** xảy ra dù đã có đúng đoạn bảng, cho thấy lỗi đến từ cả đọc bảng của Qwen2.5-7B lẫn nhiễu do tách câu.
+- **Ghi chú thuyết trình:** Biểu đồ 3 thanh tách rõ nguyên nhân lỗi giữa hai nhóm khó: `attachment` vướng truy xuất mức đoạn, còn `table` và `multi` vướng cả khâu tổng hợp của Qwen2.5-7B.
 
 ---
 
 ### Slide 14 — Phân tích lỗi tiêu biểu (Error Analysis)
-- **Bố cục:** 1 bảng sạch gồm 4 hàng × 3 cột (nên dùng màu nhẹ phân biệt từng hàng).
+- **Bố cục:** 1 bảng sạch gồm 4 hàng × 3 cột.
 - **Chữ đặt lên slide (bảng 4 dòng):**
 
-| Dạng lỗi | Ví dụ thực tế trong bộ test | Nguyên nhân gốc |
+| Dạng lỗi | Ví dụ thực tế | Nguyên nhân quan sát được |
 |---|---|---|
-| **1. Đọc bảng & nhầm năm/đợt** | `q_002`: nhầm bảng Đợt 3/2023 với Đề án 2023–2030; `q_089`: nhầm N3 (2024–2026) sang N5–N4 (2024–2025); `q_069`: nhầm điểm chuẩn 2026 sang 2024 | Hai bảng/bài gần giống nhau về từ khoá; Qwen 7B hay đọc nhầm dòng/mốc năm |
-| **2. Suy diễn trên câu bẫy `near_miss`** | `u_009`: bịa thời lượng tham luận hội thảo tiếng Hàn (15 phút / 1 giờ 45 phút) | Tính nhầm khung giờ `8:45–9:15` và gán cả phiên toàn thể cho 1 tham luận (chỉ 2/20 ca bịa) |
-| **3. `verify` sửa đúng thành sai** | `m_007`: ở `qwen_default` nêu đúng *Đại học UNC Charlotte*, bật `verify` đổi sai thành *University of Florida* | Model 7B không đủ khả năng tự kiểm chứng câu phức chứa nhiều thực thể |
-| **4. Thiếu chi tiết trong PDF dài** | `q_035`: thiếu gói *HustCare từ 300 triệu/năm*; `q_014`, `q_047` từ chối nhầm | Tìm trúng bài nguồn nhưng đoạn chứa chi tiết cụ thể rơi ngoài Top 5 |
+| **1. Nhầm đợt/năm tương tự** | `q_002` (Đợt 3/2023 vs Đề án 2023–2030); `q_089` (N3 vs N5–N4); `q_069` (điểm chuẩn 2026 vs 2024) | Hai bài cùng chủ đề gần nhau; Qwen2.5-7B lẫn cột và mốc năm |
+| **2. Sinh thông tin ngoài nguồn (`near_miss`)** | `u_009`: tính sai khung giờ `8:45–9:15` thành 15 phút và gán cả phiên toàn thể cho 1 tham luận | 2/15 câu `near_miss` hệ thống suy diễn thay vì từ chối |
+| **3. Tự soát sửa đúng thành sai** | `m_007`: mặc định nêu đúng *Đại học UNC Charlotte*, bật tự soát đổi thành *University of Florida* | Qwen2.5-7B không đủ ổn định để tự kiểm chứng câu nhiều thực thể |
+| **4. Trượt đoạn trong PDF dài** | `q_035` (thiếu gói *HustCare 300 triệu/năm*); `q_047` từ chối nhầm | Hit@5 đoạn nhóm `attachment` chỉ 12/20 (60,0%) |
 
-- **Ghi chú thuyết trình:** Chỉ ra 4 lỗi thật từ `report.md` chứng tỏ nhóm đã kiểm tra kỹ từng ca sai thay vì chỉ nhìn con số tổng.
+- **Ghi chú thuyết trình:** Các lỗi thật đều khớp trực tiếp với phân tích định lượng mức đoạn ở Slide 13.
 
 ---
 
 ## Phần 4 — Hạn chế, Hướng phát triển & Kết luận (Slide 15 · ~1–2 phút)
 
 ### Slide 15 — Hạn chế, Hướng phát triển & Kết luận
-- **Bố cục:** Chia 2 cột phía trên (Trái: *Hạn chế*; Phải: *4 hướng cải tiến*), phía dưới là dải kết luận nền Xanh Navy (`#1E3A5F`) chữ trắng.
+- **Bố cục:** Chia 2 cột phía trên (Trái: *Hạn chế*; Phải: *Hướng phát triển*), phía dưới là dải kết luận nền Xanh Navy (`#1E3A5F`) chữ trắng.
 - **Chữ đặt lên slide:**
-  - **Cột trái — Hạn chế hiện tại:**
-    - Qwen 2.5 7B đọc bảng nhiều cột mới đạt **42,9%**.
-    - Cổng lọc `" và "` còn tách nhầm tên đơn vị HUST.
-    - 52 tệp PDF dạng ảnh scan chưa trích được do chưa tích hợp OCR.
-    - Khi chấm, `run_eval.py` cắt `context` ở 6.000 ký tự nên Faithfulness thực tế cao hơn mức 76–79% trong bảng.
-  - **Cột phải — Hướng cải tiến trọng tâm:**
-    1. **Tinh chỉnh tách câu:** loại tên đơn vị HUST khỏi bộ lọc `" và "` để lấy lại **57,1%** nhóm `table` mà vẫn giữ 100% Recall@5 nhóm `multi`.
-    2. **Smart Routing (Local + API):** giữ **Qwen 7B trên RTX 4060 (0đ)** cho câu thường (`88–91%`), dùng API nhẹ tách câu, chỉ đẩy ~16–20% câu bảng dài sang API mạnh hơn.
-    3. **Reranker linh hoạt:** giữ CPU cho GPU 8 GB (tránh tranh VRAM), tự bật CUDA khi GPU $\ge 12$ GB (`< 0,5s`).
-    4. **Dữ liệu:** tích hợp OCR cho PDF scan và lọc mềm theo năm trích xuất từ câu hỏi.
+  - **Cột trái — Hạn chế:**
+    - Cùng mô hình `gpt-6.1-terra` sinh câu hỏi và chấm điểm, chưa có chấm thủ công đối chiếu; cỡ mẫu nhỏ (10–34 câu/nhóm).
+    - 116/130 câu bị cắt ngữ cảnh ở 6.000 ký tự khi chấm Faithfulness; khuôn `multi` trùng điều kiện `" và "`.
+    - Hit@5 đoạn nhóm `attachment` thấp (60,0%), đọc bảng mới đạt 42,9–57,1%, 52 PDF scan chưa có OCR, chưa đo riêng tác động của tuyến tính hoá bảng.
+  - **Cột phải — Hướng phát triển:**
+    - **Đánh giá:** bỏ ngưỡng cắt 6.000 ký tự rồi chấm lại; thêm câu nhiều ý viết tay; chấm thủ công 30–50 câu tính độ đồng thuận.
+    - **Hệ thống:** lọc tên đơn vị HUST khỏi điều kiện tách câu; mở rộng đoạn lân cận cho PDF dài; thêm OCR và lọc mềm theo năm; nghiên cứu định tuyến câu bảng dài sang mô hình lớn hơn và giữ Qwen2.5-7B cục bộ (không tốn phí API) cho câu thông thường.
   - **Dải kết luận dưới đáy:**
-    **HUST News RAG** · 1 tệp SQLite (31,3 MB · 407 bài · 3.215 đoạn) · RTX 4060 8 GB (`4,3–6,7s/câu`) · **Hit@5 97,3% · MRR 0,916 · Accuracy 75,4% · Chống bịa 90,0%**
+    **HUST News RAG** · 1 tệp SQLite (31,3 MB · 407 bài · 3.215 đoạn) · Qwen2.5-7B (4,33–6,72 s/câu) · **Mặc định: Hit@5 bài 97,3% · Hit@5 đoạn 85,5% · MRR 0,905 · Đúng đủ ý 75,4% (98/130) · Từ chối 18/20 (near_miss 13/15)**
 - **Ghi chú thuyết trình:** Chốt lại bài trình bày và mời giảng viên đặt câu hỏi phản biện.
 
 ---
