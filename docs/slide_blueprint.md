@@ -1,6 +1,6 @@
 # Tài liệu thiết kế Slide báo cáo — HUST News RAG
 
-> **Dành cho người làm slide:** Toàn bộ chữ đặt lên slide đã rút gọn theo từng khung, khớp 100% với báo cáo LaTeX (`Bao_cao_Do_an_HUST_News_RAG.pdf`) và bộ kết quả chạy thực nghiệm đồng nhất trên **NVIDIA GeForce RTX 4060 8 GB**.
+> **Dành cho người làm slide:** Toàn bộ chữ đặt lên slide đã rút gọn theo từng khung, khớp với báo cáo LaTeX (`Bao_cao_Do_an_HUST_News_RAG.pdf`) và bộ kết quả chạy thực nghiệm đồng nhất trên **NVIDIA GeForce RTX 4060 8 GB**.
 > Toàn bộ hình ảnh độ phân giải cao nằm sẵn tại thư mục [`docs/figures/`](figures/).
 
 ---
@@ -28,10 +28,10 @@
 | `fig4_retrieval_funnel.png` | Slide 6 | Phễu tìm kiếm 2 tầng (`3.215 → 100+100 → 15 → 5`) |
 | `ui_system.png` | Slide 8 | Tab Hệ thống (thống kê DB, nút Cập nhật ngay, lịch 12:00) |
 | `ui_articles.png` | Slide 8 *(tuỳ chọn)* | Tab duyệt danh sách 407 bài viết đã thu thập |
-| `rtx4060_gpu_proof.png` | Slide 8 | Ảnh thật `ollama ps` (`100% GPU`) + `nvidia-smi` trên RTX 4060 |
+| `rtx4060_gpu_proof.png` | Không dùng (tuỳ chọn) | Ảnh `ollama ps` + `nvidia-smi` chụp lúc GPU nghỉ, không đưa vào báo cáo |
 | `fig5_testset_dist.png` | Slide 9 | Phân bố 130 câu hỏi kiểm thử theo 6 nhóm (`15 near_miss`) |
 | `fig6_retrieval_ablation.png` | Slide 11 | Thí nghiệm 1: Ablation 4 cấu hình tầng tìm kiếm |
-| `fig7_qwen_ablation.png` | Slide 12 | Thí nghiệm 2: Ablation 3 cấu hình Qwen 2.5 7B trên RTX 4060 |
+| `fig7_qwen_ablation.png` | Slide 12 | Thí nghiệm 2: so sánh 3 cấu hình Qwen2.5-7B |
 | `fig8_hit_vs_accuracy.png` | Slide 13 | Khoảng cách Hit@5 vs Accuracy trên 6 loại câu hỏi |
 
 ---
@@ -107,7 +107,7 @@
   - **Hộp phải — BM25 tối ưu cho tiếng Việt (`rag/vntok.py`):**
     - `pyvi` chế độ `word+syllable`: lưu cả từ ghép (`giảng_viên`) lẫn âm tiết lẻ (`giảng`, `viên`).
     - `number_tokens`: gom số thập phân & ngày tháng (`28,53 → n28_53`, `15/10/2026 → n15_10_2026`) để không bị tách rời khi tìm kiếm.
-- **Ghi chú thuyết trình:** Trước khi đưa bảng vào Qwen 7B, hàm `linearize_tables` chuyển mỗi hàng sang dạng `- Tên cột: giá trị;` và bỏ ô trống để model nhỏ đỡ đọc lệch cột.
+- **Ghi chú thuyết trình:** Trước khi đưa bảng vào Qwen2.5-7B, hàm `linearize_tables` chuyển mỗi hàng sang dạng `- Tên cột: giá trị;` và bỏ ô trống để model nhỏ đỡ đọc lệch cột.
 
 ---
 
@@ -251,16 +251,16 @@
 1. **Tại sao dùng SQLite thay vì Vector DB (Chroma, Qdrant, Milvus)?**
    → Với ~3.200 đến vài chục nghìn đoạn, nhân ma trận NumPy trên RAM chỉ tốn vài mili-giây. SQLite (WAL + FTS5) gom đủ bài viết, BM25 và vector vào 1 tệp 31,3 MB, cài đặt nhẹ, không cần Docker hay server riêng.
 2. **Tại sao BM25 có Hit@5 (98,2%) nhỉnh hơn Hybrid (97,3%) và cao hơn hẳn Vector (92,7%)?**
-   → BM25 chỉ hơn đúng 1 câu (108/110 vs 107/110) nhờ tin HUST nhiều tên riêng, mã ngành, số liệu khớp tốt với `pyvi` `word+syllable` và `number_tokens`. Tuy nhiên Hybrid xếp bài đúng lên vị trí #1 tốt hơn hẳn (MRR 0,916 vs 0,908; `factoid` Hit@1 97,1% vs 94,1%; `table` 85,7% vs 81,0%).
-3. **Tại sao dùng LLM-as-a-Judge thay vì chỉ dùng Token F1 / ROUGE?**
-   → Tiếng Việt diễn đạt đa dạng; câu trả lời đúng nhưng đầy đủ câu từ hơn đáp án ngắn nên Token F1 chỉ ~0,52 dù Accuracy đạt 75,4%. Nhóm kết hợp chỉ số tự động với giám khảo độc lập OpenAI `gpt-6.1-terra` (khác họ model với Qwen 7B) để giảm thiên vị tự chấm.
-4. **Tại sao thử 3 cấu hình cùng trên Qwen 2.5 7B?**
-   → Để làm *Ablation Study* (bật/tắt đúng 1 mô-đun mỗi lần), đo định lượng tác động của `decompose` (`multi` tăng 10% → 40%, `Rec@5` 70% → 100%) và chứng minh `verify` không có lợi trên model 7B (`75,4% → 73,8%`).
-5. **Tại sao Hit@5 đạt 97,3% nhưng Accuracy tổng chỉ đạt 75,4%?**
-   → Khoảng hụt ~22% tập trung ở hai nhóm khó nhất là `table` (42,9%) và `multi` (40,0%), khi Qwen 7B phải đọc bảng nhiều cột hoặc ghép nhiều mốc thời gian từ các bài gần giống nhau.
+   → BM25 chỉ hơn đúng 1 câu (108/110 so với 107/110) nhờ tin HUST nhiều tên riêng, mã ngành, số liệu khớp tốt với `pyvi` `word+syllable` và chuẩn hoá số. Hybrid có MRR cao hơn (0,916 so với 0,908) và nhỉnh hơn 1 câu ở Hit@1 trên `factoid`, `attachment`, `table`, nhưng chênh lệch tổng Hit@1 (96 so với 93/110) chưa có ý nghĩa thống kê (p = 0,453).
+3. **Tại sao dùng LLM chấm điểm thay vì chỉ dùng Token F1 / ROUGE?**
+   → Câu trả lời đúng nhưng diễn đạt dài hơn đáp án mẫu nên Token F1 chỉ ~0,52 dù tỷ lệ đúng đủ ý là 75,4%. Nhóm dùng thêm mô hình chấm tự động `gpt-6.1-terra` (khác họ với Qwen2.5-7B). Hạn chế: cùng mô hình này cũng sinh bộ câu hỏi và chưa có chấm thủ công đối chiếu, nên số liệu là ước lượng ban đầu.
+4. **Tại sao chạy 3 cấu hình trên cùng Qwen2.5-7B?**
+   → Để làm thí nghiệm loại bỏ thành phần: bật/tắt đúng 1 bước mỗi lần. Bước tách câu tăng `multi` từ 1/10 lên 4/10 nhưng làm `table` giảm từ 12/21 xuống 9/21; tính chung chỉ chênh 1 câu (98 so với 97/130, p = 1,00). Bước tự soát làm số câu đúng giảm từ 98 xuống 96/130 (p = 0,774).
+5. **Tại sao Hit@5 mức bài đạt 97,3% nhưng tỷ lệ đúng đủ ý chỉ 75,4%?**
+   → Hit@5 mức bài chỉ cho biết tìm đúng bài. Ở mức đoạn, Hit@5 còn 85,5%; riêng nhóm `attachment` chỉ 12/20 vì đoạn chứa đáp án trong PDF dài rơi ra ngoài Top 5. Nhóm `table` thì khác: 19/21 đã có đúng đoạn bảng nhưng vẫn sai nhiều, do Qwen2.5-7B đọc bảng và do bước tách câu tách nhầm.
 6. **Tại sao không tách câu hỏi bằng regex thay vì gọi LLM?**
    → Chữ `"và"` trong tiếng Việt thường nằm trong tên đơn vị (*"Toán ứng dụng và Tin học"*) hoặc nối hai thuộc tính của cùng một đối tượng; cắt chuỗi cơ học còn làm mất chủ ngữ ở vế sau.
 7. **Tại sao `e5-small` và `CrossEncoder` để chạy CPU dù máy có RTX 4060 8 GB?**
-   → Vì `qwen2.5:7b` Q4\_K\_M cùng KV cache đã chiếm 5,0–6,2 GB VRAM. Chạy hai model nhỏ trên CPU giúp chừa trọn 8 GB VRAM cho Ollama chạy ổn định `100% GPU` (4,3–6,7s/câu), không bị tràn VRAM khi chạy kèm trình duyệt hay OBS.
-8. **Nếu tối ưu tiếp với chi phí thấp nhất, nhóm làm gì trước?**
-   → Lọc tên đơn vị HUST khỏi điều kiện tách câu (miễn phí, lấy lại ~14% nhóm `table`) kết hợp **Smart Routing**: giữ Qwen 7B cục bộ (0đ) cho câu thường (`88–91%`) và chỉ chuyển ~16–20% câu bảng dài sang API mạnh hơn.
+   → Để nhường trọn VRAM cho Qwen2.5-7B (bản lượng tử hoá 4,7 GB cộng bộ nhớ ngữ cảnh), tránh tràn VRAM khi chạy kèm trình duyệt hay phần mềm quay màn hình.
+8. **Nếu tối ưu tiếp, nhóm làm gì trước?**
+   → Trước hết sửa khâu đánh giá: bỏ giới hạn cắt ngữ cảnh 6.000 ký tự rồi chấm lại, chấm thủ công 30–50 câu. Về hệ thống: lọc tên đơn vị HUST khỏi điều kiện tách câu, mở rộng đoạn lân cận cho PDF dài, thêm OCR, và thử định tuyến câu hỏi về bảng sang mô hình lớn hơn. Các mức cải thiện này chưa được đo.

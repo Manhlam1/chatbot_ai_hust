@@ -1,10 +1,8 @@
-"""Client gọi LLM chấm điểm / sinh bộ test (tương thích OpenAI API).
+"""Client LLM (chuẩn OpenAI) dùng để chấm điểm và sinh testset.
 
-Đọc biến môi trường từ .env:
-- JUDGE_BASE_URL, JUDGE_API_KEY, JUDGE_MODEL (nếu để trống sẽ tự rơi về LLM_BASE_URL, LLM_API_KEY, LLM_MODEL)
-- EVAL_SLEEP: số giây nghỉ giữa các lần gọi (mặc định 0, hữu ích với gói miễn phí Gemini/Groq)
-
-Lưu ý bảo mật: không bao giờ in API key ra màn hình hay ghi vào file log/kết quả.
+Cấu hình: JUDGE_BASE_URL / JUDGE_API_KEY / JUDGE_MODEL (trống thì dùng LLM_*),
+EVAL_SLEEP = số giây nghỉ giữa các lần gọi (cho gói free bị giới hạn rate).
+Không in API key ra log/kết quả.
 """
 import json
 import os
@@ -27,7 +25,7 @@ def _env(name, fallback=""):
 
 
 def _is_retryable(err):
-    """Kiểm tra lỗi tạm thời (429 rate limit, 5xx máy chủ, timeout/kết nối) nên thử lại."""
+    """Lỗi tạm thời (429, 5xx, timeout, mất kết nối) thì nên thử lại."""
     status = getattr(err, "status_code", None)
     if status in (408, 409, 429) or (isinstance(status, int) and status >= 500):
         return True
@@ -39,11 +37,10 @@ def _is_retryable(err):
 
 
 def extract_json(text):
-    """Bóc đối tượng JSON đầu tiên từ văn bản trả về (kể cả khi model bọc trong ```json ... ```)."""
+    """Lấy object JSON đầu tiên trong phản hồi (kể cả khi bị bọc ```json)."""
     if not text:
         raise ValueError("Phản hồi rỗng, không thể parse JSON")
     s = text.strip()
-    # Bỏ khung code block nếu có
     if s.startswith("```"):
         s = re.sub(r"^```(?:json)?\s*", "", s, flags=re.IGNORECASE)
         s = re.sub(r"\s*```$", "", s)
@@ -56,7 +53,7 @@ def extract_json(text):
     m = _JSON_BLOCK_RE.search(s)
     if not m:
         raise ValueError(f"Không tìm thấy khối JSON hợp lệ trong phản hồi: {s[:200]}")
-    # Thử parse từ dấu '{' đầu tiên đến dấu '}' khớp bằng raw_decode
+    # regex tham lam có thể dính rác phía sau, nên thử raw_decode từ từng dấu '{'
     decoder = json.JSONDecoder()
     start = s.find("{")
     while start != -1:
@@ -71,7 +68,7 @@ def extract_json(text):
 
 
 class JudgeLLM:
-    """Wrapper gọi LLM cho tác vụ eval có retry backoff và nghỉ giữa các request."""
+    """Gọi LLM cho eval, có retry backoff và giãn cách request."""
 
     def __init__(self, base_url=None, api_key=None, model=None, sleep=None, timeout=180.0, max_retries=6):
         self.base_url = (base_url or _env("JUDGE_BASE_URL", "LLM_BASE_URL")).strip()
@@ -102,7 +99,7 @@ class JudgeLLM:
     def _build_kwargs(self, messages, temperature, max_tokens):
         kw = {"model": self.model, "messages": messages}
         if self._use_completion_tokens:
-            # Model đời mới tính cả reasoning tokens vào max_completion_tokens nên cần ngân sách dư
+            # model reasoning tính cả token suy luận vào max_completion_tokens nên để dư
             kw["max_completion_tokens"] = max(int(max_tokens), 2000)
         else:
             kw["max_tokens"] = max_tokens
@@ -157,7 +154,7 @@ class JudgeLLM:
                 delay = min(delay * 2.0, 64.0)
 
     def chat_json(self, prompt, system=None, temperature=0.0, max_tokens=800):
-        """Gọi LLM yêu cầu trả JSON và parse thành dict. Thử lại 1 lần nếu model trả sai định dạng."""
+        """Gọi LLM và parse JSON; sai định dạng thì hỏi lại 1 lần."""
         sys_msg = (system or "") + ("\n" if system else "") + (
             "Luôn trả về DUY NHẤT một đối tượng JSON hợp lệ, không thêm lời giải thích ngoài JSON."
         )
@@ -165,7 +162,6 @@ class JudgeLLM:
         try:
             return extract_json(raw)
         except ValueError:
-            # Nhắc lại ngắn gọn để sửa định dạng JSON
             fix_prompt = f"{prompt}\n\nLưu ý quan trọng: CHỈ in một đối tượng JSON hợp lệ duy nhất."
             raw2 = self.chat(fix_prompt, system=sys_msg, temperature=0.0, max_tokens=max_tokens)
             return extract_json(raw2)
@@ -175,7 +171,7 @@ _JUDGE = None
 
 
 def get_judge(sleep=None):
-    """Lấy instance JudgeLLM dùng chung."""
+    """Dùng chung 1 instance; truyền sleep thì tạo lại."""
     global _JUDGE
     if _JUDGE is None or sleep is not None:
         _JUDGE = JudgeLLM(sleep=sleep)

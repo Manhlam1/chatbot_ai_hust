@@ -24,7 +24,7 @@ const SUGGESTIONS = [
   "Có thông báo tuyển dụng nào mới nhất không?",
 ];
 
-// ------------------------------------------------------------------ tiện ích
+// --- tiện ích
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
@@ -97,7 +97,7 @@ function renderSnippet(c) {
 }
 const KIND_LABEL = { table: "Bảng", attachment: "Tệp đính kèm" };
 
-// ------------------------------------------------------------------ giao diện chung
+// --- giao diện chung
 function setTheme(t) {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   store.set("theme", t);
@@ -122,7 +122,7 @@ const toggleSidebar = open => { $("#sidebar").classList.toggle("open", open); $(
 $("#btn-menu").onclick = () => toggleSidebar(true);
 $("#scrim").onclick = () => toggleSidebar(false);
 
-// ------------------------------------------------------------------ trạng thái + sidebar
+// --- trạng thái + sidebar
 async function loadStatus() {
   try { state.status = await api("/api/status"); }
   catch (e) { $("#data-card").innerHTML = `<span class="error">Không kết nối được server: ${esc(e.message)}</span>`; return; }
@@ -184,7 +184,7 @@ function filters() {
 $("#btn-clear-filter").onclick = () => { $("#f-category").value = ""; $("#f-from").value = ""; $("#f-to").value = ""; updateHint(); };
 $("#o-k").oninput = () => { $("#o-k-val").textContent = $("#o-k").value; };
 
-// ------------------------------------------------------------------ chat
+// --- chat
 const input = $("#input");
 input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; });
 input.addEventListener("keydown", e => {
@@ -328,7 +328,7 @@ function restoreChat() {
   scrollBottom();
 }
 
-// ------------------------------------------------------------------ bài viết
+// --- bài viết
 let aTimer = 0;
 $("#a-q").oninput = () => { clearTimeout(aTimer); aTimer = setTimeout(() => { state.articlesPage = 1; loadArticles(); }, 300); };
 $("#a-category").onchange = () => { state.articlesPage = 1; loadArticles(); };
@@ -380,7 +380,7 @@ const ATT_STATUS = { ok: "đã đọc", no_text: "bản scan", unsupported: "ch�
 $("#d-close").onclick = () => $("#article-dialog").close();
 $("#article-dialog").addEventListener("click", e => { if (e.target.id === "article-dialog") e.target.close(); });
 
-// ------------------------------------------------------------------ hệ thống
+// --- hệ thống
 let sysTimer = 0;
 async function loadSystem() {
   await loadStatus();
@@ -436,7 +436,7 @@ $("#btn-update").onclick = async () => {
   setTimeout(loadUpdate, 500);
 };
 
-// ------------------------------------------------------------------ khởi động
+// --- khởi động
 loadStatus().then(() => { restoreChat(); });
 setInterval(() => { if (!state.busy) loadStatus(); }, 60000);
 const startTab = store.get("tab", "chat");

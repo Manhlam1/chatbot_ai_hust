@@ -1,11 +1,5 @@
-"""Lớp gọi LLM dùng chung. Hai nhà cung cấp, đổi qua lại được từng câu hỏi:
-
-- ollama : Qwen (hoặc model khác) chạy local qua Ollama, endpoint tương thích OpenAI (mặc định)
-- api    : bất kỳ API tương thích OpenAI (OpenAI, Gemini, Groq, OpenRouter, DeepSeek...) với
-           LLM_BASE_URL, LLM_API_KEY, LLM_MODEL trong .env   ("openai" là tên cũ, vẫn dùng được)
-
-Chọn mặc định bằng LLM_PROVIDER trong .env; ghi đè bằng `--provider` (CLI) hoặc menu trên web.
-Lưu ý bảo mật: không bao giờ in LLM_API_KEY ra màn hình / log / trả về cho web.
+"""Gọi LLM qua endpoint tương thích OpenAI: 'ollama' (Qwen local) hoặc 'api' (LLM_BASE_URL/KEY/MODEL).
+"openai" là tên cũ của 'api'. Mặc định theo LLM_PROVIDER, ghi đè bằng --provider hoặc menu web.
 """
 import sys
 import threading
@@ -25,7 +19,7 @@ def normalize(provider):
 
 
 def providers():
-    """Danh sách nhà cung cấp cho giao diện chọn (không chứa key)."""
+    """Danh sách nhà cung cấp cho menu chọn trên web."""
     api_ok = bool(config.LLM_BASE_URL and config.LLM_API_KEY and config.LLM_MODEL)
     return [
         {"id": "ollama", "label": f"Qwen local ({config.OLLAMA_MODEL})", "model": config.OLLAMA_MODEL,
@@ -68,7 +62,7 @@ class LLM:
     def _error(self, e):
         hint = (" (Ollama đã chạy chưa? đã `ollama pull " + self.model + "` chưa?)"
                 if self.provider == "ollama" else "")
-        # Chỉ in loại lỗi + thông điệp, không in cấu hình (tránh lộ key)
+        # không in cấu hình để tránh lộ key
         return RuntimeError(f"Gọi LLM {self.name} thất bại: {type(e).__name__}: {e}{hint}")
 
     def chat(self, messages, temperature=None, max_tokens=800):
@@ -79,7 +73,6 @@ class LLM:
         return (resp.choices[0].message.content or "").strip()
 
     def stream(self, messages, temperature=None, max_tokens=800):
-        """Sinh dần từng mẩu chữ (dùng cho web hiển thị câu trả lời ngay khi đang viết)."""
         try:
             resp = self.client.chat.completions.create(stream=True, **self._kwargs(messages, temperature, max_tokens))
             for ev in resp:
@@ -93,7 +86,6 @@ _CACHE, _CACHE_LOCK = {}, threading.Lock()
 
 
 def get_llm(provider=None):
-    """LLM dùng chung theo nhà cung cấp (tạo 1 lần)."""
     p = normalize(provider)
     with _CACHE_LOCK:
         if p not in _CACHE:

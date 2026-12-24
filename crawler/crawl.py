@@ -7,9 +7,9 @@ Ví dụ:
                             --category-name "Hoạt động chung" --limit 20   # chỉ 1 chuyên mục
     python crawler/crawl.py --refetch             # tải lại mọi bài đã có (sau khi đổi cách trích nội dung)
 
-Đầu ra: bảng articles trong data/hust.db (SQLite). Khử trùng theo ID bài (cùng một bài thường được
-đăng ở nhiều chuyên mục với URL khác nhau); các chuyên mục được ghi đủ trong trường "categories".
-Thêm --export-jsonl để xuất ra data/raw/articles.jsonl.
+Ghi vào bảng articles trong data/hust.db. Khử trùng theo ID bài vì một bài hay được đăng ở nhiều
+chuyên mục với URL khác nhau; các chuyên mục ghi trong trường "categories".
+--export-jsonl: xuất thêm ra data/raw/articles.jsonl.
 """
 import argparse
 import json
@@ -33,7 +33,6 @@ from rag import store  # noqa: E402
 
 # Link bài viết luôn kết thúc bằng -<số>.html
 ARTICLE_RE = re.compile(r"-\d+\.html$")
-# Phần mở rộng file đính kèm cần ghi lại link
 ATTACH_EXT = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".rar")
 # Thẻ khối: chèn xuống dòng trước/sau để giữ ranh giới đoạn văn
 BLOCK_TAGS = ["p", "div", "figure", "figcaption", "li", "ul", "ol", "table", "tr",
@@ -246,8 +245,7 @@ def crawl_category(session, conn, name, url, limit, skip_existing, fresh, log=pr
 
 
 def refetch_known(conn, session, log=print, ids=None):
-    """Tải lại các bài ĐÃ CÓ theo URL đã lưu (không đi qua trang danh sách). Dùng khi đổi cách trích
-    nội dung (vd. bản 3 giữ bảng dạng Markdown) để cập nhật dữ liệu cũ. Trả về dict đếm."""
+    """Tải lại các bài đã có theo URL đã lưu, dùng khi đổi cách trích nội dung. Trả về dict đếm."""
     rows = conn.execute("SELECT id, url, category FROM articles ORDER BY date DESC").fetchall()
     if ids is not None:
         rows = [r for r in rows if r["id"] in ids]
@@ -277,8 +275,7 @@ def load_categories(path=None):
 
 
 def crawl(categories, skip_existing=True, limit=None, log=print, db_path=None, refetch=False):
-    """Crawl danh sách chuyên mục vào SQLite. Trả về dict tổng hợp.
-    refetch=True: trước đó tải lại toàn bộ bài đã có (cập nhật nội dung theo cách trích mới)."""
+    """Crawl danh sách chuyên mục vào SQLite. refetch=True: tải lại toàn bộ bài đã có trước."""
     session = make_session()
     t0 = time.time()
     tot = {"new": 0, "updated": 0, "failed": 0, "categorized": 0, "category_errors": 0}

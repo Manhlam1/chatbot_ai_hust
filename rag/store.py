@@ -1,19 +1,6 @@
-"""Kho dữ liệu SQLite: bài viết, đoạn (chunk), embedding và chỉ mục BM25 (FTS5) trong MỘT file.
-
-Vì sao SQLite thay cho JSONL + numpy:
-- Cập nhật tăng dần: thêm/sửa 1 bài chỉ ghi các dòng liên quan, không phải ghi lại cả file.
-- BM25 bằng FTS5 (chỉ mục ngược trên đĩa): không phải dựng lại cả chỉ mục trong RAM mỗi lần khởi động,
-  chỉ lấy ứng viên khớp từ khoá -> tìm kiếm vẫn nhanh khi có hàng chục nghìn đoạn.
-- Giao dịch (transaction) + WAL: web server vẫn đọc được trong lúc lượt cập nhật đang ghi.
-
-Bảng:
-  articles(id, url, title, date, category, categories[json], text, attachments[json], crawled_at,
-           content_hash, chunked_hash)
-  chunks(id INTEGER PK, chunk_id, article_id, chunk_index, text, embed_text, text_hash,
-         embedding BLOB float32, embed_model, kind[text|table|attachment], source_name, source_url)
-  attachments(url PK, article_id, name, ext, status, text, pages, bytes, text_hash, error, fetched_at)
-  fts_<tokenizer>(tokens)   rowid = chunks.id ; mỗi cách tách từ một bảng FTS (để so sánh trong eval)
-  meta(key, value)          index_version, ...
+"""Kho dữ liệu SQLite: bài viết, đoạn (chunk), embedding và chỉ mục BM25 (FTS5) trong một file.
+Dùng WAL để web server vẫn đọc được khi lượt cập nhật đang ghi.
+Mỗi cách tách từ có một bảng fts_<tokenizer> riêng (rowid = chunks.id) để so sánh trong eval.
 """
 import hashlib
 import json
@@ -76,7 +63,7 @@ CREATE TABLE IF NOT EXISTS attachments (
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
-# Cột thêm ở bản 3 (DB cũ được bổ sung tự động khi mở để ghi)
+# cột thêm sau này, DB cũ được ALTER tự động khi mở để ghi
 CHUNK_EXTRA_COLUMNS = {"kind": "TEXT NOT NULL DEFAULT 'text'", "source_name": "TEXT", "source_url": "TEXT"}
 
 TOKENIZERS = ("syllable", "word", "word+syllable")
@@ -122,7 +109,6 @@ def reader(path=None):
 
 @contextmanager
 def writer(path=None):
-    """Kết nối để ghi, tự commit (hoặc rollback nếu lỗi) và đóng."""
     with _WRITE_LOCK:
         conn = connect(path)
         try:
@@ -135,7 +121,6 @@ def writer(path=None):
             conn.close()
 
 
-# ---------------------------------------------------------------- meta
 def get_meta(conn, key, default=None):
     row = conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
     return row[0] if row else default
@@ -155,7 +140,6 @@ def bump_index_version(conn):
     set_meta(conn, "index_version", index_version(conn) + 1)
 
 
-# ---------------------------------------------------------------- articles
 def _content_hash(rec):
     return sha1(f"{rec.get('title', '')}\n{rec.get('date', '')}\n{rec.get('text', '')}")
 
@@ -216,8 +200,7 @@ def upsert_article(conn, rec):
 
 
 def chunk_signature(content_hash, att_hashes, version):
-    """Dấu vân tay đầu vào của bước cắt đoạn: nội dung bài + nội dung các file đính kèm đọc được
-    + phiên bản/tham số bộ cắt. Đổi bất kỳ thứ gì trong đó thì bài được cắt đoạn lại."""
+    """Hash nội dung bài + file đính kèm + phiên bản bộ cắt; đổi thứ gì thì bài được cắt lại."""
     return sha1(f"{version}|{content_hash}|" + "|".join(att_hashes))
 
 
@@ -292,7 +275,6 @@ def stats(conn):
     return s
 
 
-# ---------------------------------------------------------------- file đính kèm
 def attachments_todo(conn, retry_errors=False, retry_doc=False):
     """[(article_id, url)] các file đính kèm chưa xử lý (mỗi url 1 lần), bài mới trước.
     retry_errors: thử lại file lỗi lần trước; retry_doc: đọc lại file .doc từng bị bỏ qua (máy đã có LibreOffice)."""
@@ -338,7 +320,6 @@ def attachment_stats(conn):
     return {"total": total, "processed": sum(by.values()), "by_status": by}
 
 
-# ---------------------------------------------------------------- chunks + FTS
 def fts_table(tokenizer):
     if tokenizer not in TOKENIZERS:
         raise ValueError(f"BM25_TOKENIZER không hợp lệ: {tokenizer} (chọn {' | '.join(TOKENIZERS)})")
@@ -350,10 +331,9 @@ def has_fts(conn, tokenizer):
 
 
 def ensure_fts(conn, tokenizer):
-    """Tạo bảng FTS5 cho 1 cách tách từ. Token được tách sẵn bằng Python (pyvi) rồi nối bằng dấu cách,
-    nên FTS5 chỉ cần tách theo khoảng trắng; tokenchars '_' giữ nguyên từ ghép 'giảng_viên'.
-    Dạng contentless (content=''): chỉ lưu chỉ mục ngược, không lưu lại chuỗi token -> DB nhỏ hơn nhiều.
-    contentless_delete=1 (SQLite >= 3.43) cho phép DELETE bình thường; SQLite cũ hơn thì dùng bảng thường."""
+    """Token đã tách sẵn bằng Python nên FTS5 chỉ tách theo khoảng trắng; tokenchars '_' giữ từ ghép.
+    content='' để không lưu lại chuỗi token (DB nhỏ hơn); contentless_delete cần SQLite >= 3.43,
+    bản cũ hơn thì dùng bảng thường."""
     if has_fts(conn, tokenizer):
         return
     tok = "tokenize=\"unicode61 remove_diacritics 0 tokenchars '_'\""
@@ -466,7 +446,6 @@ def fts_search(conn, tokenizer, tokens, limit):
     return [(r[0], -r[1]) for r in rows]
 
 
-# ---------------------------------------------------------------- xuất / nhập JSONL
 def export_jsonl(conn, path=None):
     path = Path(path or config.RAW_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)

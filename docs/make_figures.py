@@ -1,7 +1,7 @@
-"""Sinh bộ biểu đồ và sơ đồ chất lượng cao (300 DPI) cho báo cáo và slide HUST News RAG.
+"""Vẽ các biểu đồ, sơ đồ (300 DPI) cho báo cáo và slide.
 
-Toàn bộ số liệu lấy trực tiếp từ kho dữ liệu data/hust.db (407 bài, 3.215 đoạn)
-và kết quả đánh giá 7 cấu hình trong eval/results/ (130 câu, chấm bằng gpt-6.1-terra).
+Số liệu lấy từ data/hust.db (407 bài, 3.215 đoạn) và kết quả eval 7 cấu hình
+trong eval/results/ (130 câu, chấm bằng gpt-6.1-terra).
 
 Chạy:
     python docs/make_figures.py
@@ -21,7 +21,7 @@ if hasattr(sys.stdout, "reconfigure"):
 OUT_DIR = Path(__file__).resolve().parent / "figures"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Bảng màu chủ đạo (Đỏ Bách khoa + Xanh navy + Xám trung tính)
+# Bảng màu: đỏ Bách khoa, navy, xám
 RED = "#B91C1C"
 RED_LIGHT = "#FEE2E2"
 RED_MID = "#EF4444"
@@ -61,7 +61,7 @@ plt.rcParams.update({
 
 
 def vn(val, decimals=1):
-    """Định dạng số thập phân theo quy ước dấu phẩy tiếng Việt."""
+    """Số thập phân kiểu Việt (dấu phẩy)."""
     return f"{val:.{decimals}f}".replace(".", ",")
 
 
@@ -105,7 +105,7 @@ def save(fig, name):
     print(f"Saved: {p.name}")
 
 
-# ------------------------------------------------------------------ 1. Kiến trúc tổng thể
+# Hình 1: kiến trúc tổng thể
 def make_fig1_architecture():
     fig, ax = plt.subplots(figsize=(13.6, 6.4))
     ax.set_xlim(0, 1)
@@ -138,13 +138,13 @@ def make_fig1_architecture():
          "407 bài viết  •  451 tệp đính kèm  •  3.215 đoạn  •  vector float32  •  BM25  •  31,3 MB",
          fc=AMBER_LIGHT, ec=AMBER, lw=1.8, title_size=10.8, sub_size=8.6)
 
-    # Mũi tên từ Tệp đính kèm/bài viết, BM25 và đường vuông góc sạch từ Embedding vào SQLite
+    # Mũi tên vào SQLite; đường vector đi vòng bên phải
     _arrow(ax, 0.460, 0.632, 0.460, 0.523, color=SLATE, lw=1.5)
     _arrow(ax, 0.810, 0.577, 0.728, 0.478, color=TEAL, lw=1.7, label="lưu chỉ mục BM25", lx=0.812, ly=0.530, lsize=8.3)
     ax.plot([0.946, 0.968, 0.968], [0.792, 0.792, 0.435], color=BLUE, lw=1.7, zorder=2)
     _arrow(ax, 0.968, 0.435, 0.728, 0.435, color=BLUE, lw=1.7, label="lưu vector", lx=0.885, ly=0.435, lsize=8.3)
 
-    # Khung Online (đẩy nhẹ xuống dưới để mũi tên không cắt qua tiêu đề)
+    # Khung Online (hạ thấp để mũi tên không cắt qua tiêu đề)
     on = FancyBboxPatch((0.018, 0.03), 0.964, 0.305, boxstyle="round,pad=0.01,rounding_size=0.02",
                         fc="#FFFDFD", ec="#FECACA", lw=1.2, ls="--", zorder=1)
     ax.add_patch(on)
@@ -164,18 +164,18 @@ def make_fig1_architecture():
     _arrow(ax, 0.720, 0.172, 0.730, 0.172)
     _arrow(ax, 0.868, 0.172, 0.876, 0.172)
 
-    # Mũi tên truy vấn từ SQLite xuống Tầng 1 và Tầng 2 (nằm ở x=0.443 và x=0.631, hoàn toàn bên phải tiêu đề Online!)
+    # Mũi tên truy vấn từ SQLite xuống tầng 1, tầng 2 (đặt bên phải tiêu đề Online)
     _arrow(ax, 0.443, 0.392, 0.443, 0.268, color=AMBER, lw=1.7, ls="--", label="truy vấn", lx=0.492, ly=0.362, lsize=8.5)
     _arrow(ax, 0.631, 0.392, 0.631, 0.268, color=AMBER, lw=1.7, ls="--", label="đọc nội dung Top 15", lx=0.715, ly=0.362, lsize=8.5)
 
     save(fig, "fig1_architecture.png")
 
 
-# ------------------------------------------------------------------ 2. Cơ cấu kho dữ liệu
+# Hình 2: cơ cấu kho dữ liệu
 def make_fig2_data_corpus():
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 4.7), gridspec_kw={"width_ratios": [1.0, 1.25]})
 
-    # Donut 3.215 đoạn văn
+    # Donut số đoạn theo loại
     labels = ["Bảng số liệu", "Văn bản bài viết", "Tệp đính kèm"]
     sizes = [1369, 1114, 732]
     colors = [RED, NAVY_MID, TEAL]
@@ -194,7 +194,7 @@ def make_fig2_data_corpus():
              fontsize=11.0, fontweight="bold", color=NAVY)
     ax1.set_title("(a) Phân bố 3.215 đoạn theo loại", pad=12)
 
-    # Bar 451 tệp đính kèm
+    # Trạng thái 451 tệp đính kèm
     cats = ["Vượt 20 MB", "Lỗi tải / đọc", "Tệp .doc cũ",
             "PDF ảnh scan", "Đọc thành công"]
     vals = [1, 2, 26, 52, 370]
@@ -215,7 +215,7 @@ def make_fig2_data_corpus():
     save(fig, "fig2_data_corpus.png")
 
 
-# ------------------------------------------------------------------ 3. Minh hoạ xử lý bảng (nhất quán 100%)
+# Hình 3: minh hoạ xử lý bảng (bảng gốc -> Markdown -> dạng tuyến tính)
 def make_fig3_table_transform():
     fig, ax = plt.subplots(figsize=(13.6, 5.0))
     ax.set_xlim(0, 1)
@@ -252,7 +252,7 @@ def make_fig3_table_transform():
             ax.text((cols[j] + cols[j + 1]) / 2, yy + rh / 2, val, color=NAVY, fontsize=7.6,
                     ha="center", va="center")
 
-    # Card 2: Chunk Markdown (giữ nguyên tên cột & giá trị khớp 100% Card 1 và Card 3)
+    # Card 2: đoạn bảng Markdown (cùng dữ liệu với card 1 và 3)
     c2 = FancyBboxPatch((0.348, 0.06), 0.308, 0.80, boxstyle="round,pad=0.01,rounding_size=0.02",
                         fc=BG_CARD, ec=TEAL, lw=1.4)
     ax.add_patch(c2)
@@ -296,7 +296,7 @@ def make_fig3_table_transform():
     save(fig, "fig3_table_transform.png")
 
 
-# ------------------------------------------------------------------ 4. Phễu tìm kiếm 2 tầng (cho slide)
+# Hình 4: phễu tìm kiếm 2 tầng (cho slide)
 def make_fig4_retrieval_funnel():
     fig, ax = plt.subplots(figsize=(12.2, 5.2))
     ax.set_xlim(0, 1)
@@ -325,7 +325,7 @@ def make_fig4_retrieval_funnel():
     save(fig, "fig4_retrieval_funnel.png")
 
 
-# ------------------------------------------------------------------ 5. Phân bố bộ test 130 câu
+# Hình 5: phân bố bộ test 130 câu
 def make_fig5_testset_dist():
     fig, ax = plt.subplots(figsize=(10.6, 4.7))
     labels = ["factoid\n(sự kiện)", "number\n(số liệu)", "table\n(bảng biểu)",
@@ -359,7 +359,7 @@ def make_fig5_testset_dist():
     save(fig, "fig5_testset_dist.png")
 
 
-# ------------------------------------------------------------------ 6. Ablation tầng Tìm kiếm (trục tung từ 0!)
+# Hình 6: ablation tầng tìm kiếm (trục tung đều bắt đầu từ 0)
 def make_fig6_retrieval_ablation():
     fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(14.2, 4.9))
 
@@ -367,7 +367,7 @@ def make_fig6_retrieval_ablation():
     x = np.arange(len(names))
     w = 0.27
 
-    # (a) Hit@5 theo bài, Hit@5 theo đoạn và MRR (trục tung bắt đầu từ 0!)
+    # (a) Hit@5 theo bài, theo đoạn và MRR
     art_h5 = [97.3, 98.2, 97.3, 92.7]
     chk_h5 = [87.3, 88.2, 84.5, 78.2]
     mrr = [91.6, 90.8, 91.1, 85.2]
@@ -386,7 +386,7 @@ def make_fig6_retrieval_ablation():
     ax1.grid(axis="y", color=GRID, ls="--"); ax1.set_axisbelow(True)
     ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
 
-    # (b) Hit@1 theo bài trên nhóm factoid và table (trục tung bắt đầu từ 0!)
+    # (b) Hit@1 theo bài, nhóm factoid và table
     w2 = 0.36
     h1_fac = [97.1, 94.1, 97.1, 85.3]
     h1_tab = [85.7, 81.0, 71.4, 81.0]
@@ -404,7 +404,7 @@ def make_fig6_retrieval_ablation():
     ax2.grid(axis="y", color=GRID, ls="--"); ax2.set_axisbelow(True)
     ax2.spines["top"].set_visible(False); ax2.spines["right"].set_visible(False)
 
-    # (c) Thời gian tìm kiếm trung bình (trục tung bắt đầu từ 0!)
+    # (c) thời gian tìm kiếm trung bình
     lat = [2.40, 1.88, 0.13, 1.61]
     lcols = [NAVY_MID, SLATE, TEAL, SLATE_LIGHT]
     rb = ax3.bar(x, lat, width=0.52, color=lcols)
@@ -422,11 +422,11 @@ def make_fig6_retrieval_ablation():
     save(fig, "fig6_retrieval_ablation.png")
 
 
-# ------------------------------------------------------------------ 7. Ablation Qwen2.5-7B (trục tung từ 0, đúng -14,3!)
+# Hình 7: ablation Qwen2.5-7B
 def make_fig7_qwen_ablation():
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.0), gridspec_kw={"width_ratios": [1.3, 1.0]})
 
-    # (a) 4 chỉ số tổng quan (trục tung bắt đầu từ 0!)
+    # (a) 4 chỉ số tổng quan
     cfgs = ["Mặc định\n(6,72 s/câu)", "Tắt tách câu\n(4,33 s/câu)", "Bật tự soát\n(8,05 s/câu)"]
     x = np.arange(len(cfgs))
     w = 0.19
@@ -449,7 +449,7 @@ def make_fig7_qwen_ablation():
     ax1.grid(axis="y", color=GRID, ls="--"); ax1.set_axisbelow(True)
     ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
 
-    # (b) Bật/tắt tách câu kèm số câu đúng (tính hiệu từ phân số chính xác: 9/21 - 12/21 = -14,3!)
+    # (b) bật/tắt tách câu; tính từ phân số để chênh lệch table đúng -14,3 (9/21 - 12/21)
     cats = ["multi\nĐúng đủ ý (n=10)", "multi\nRecall@5 bài (n=10)", "table\nĐúng đủ ý (n=21)", "Từ chối nhầm\n(n=110)"]
     y = np.arange(len(cats))
     h = 0.35
@@ -478,7 +478,7 @@ def make_fig7_qwen_ablation():
     save(fig, "fig7_qwen_ablation.png")
 
 
-# ------------------------------------------------------------------ 8. Hit@5 bài, Hit@5 đoạn và Đúng đủ ý
+# Hình 8: Hit@5 bài, Hit@5 đoạn và tỉ lệ đúng đủ ý
 def make_fig8_hit_vs_accuracy():
     fig, ax = plt.subplots(figsize=(11.6, 5.6))
     groups = [

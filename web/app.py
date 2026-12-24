@@ -88,7 +88,7 @@ def index():
     return FileResponse(STATIC / "index.html")
 
 
-# ------------------------------------------------------------------ trạng thái
+# --- trạng thái
 @app.get("/api/status")
 def status():
     data = {"ready": False, "providers": llm_mod.providers(), "default_provider": llm_mod.normalize(None),
@@ -114,7 +114,7 @@ def status():
     return data
 
 
-# ------------------------------------------------------------------ hỏi đáp
+# --- hỏi đáp
 class Turn(BaseModel):
     question: str
     answer: str = ""
@@ -179,7 +179,7 @@ def search(q: str = Query(..., min_length=1), k: int = Query(config.TOP_K, ge=1,
             "results": [public_chunk(i, c) for i, c in enumerate(res, 1)]}
 
 
-# ------------------------------------------------------------------ dữ liệu
+# --- dữ liệu
 @app.get("/api/articles")
 def articles(q: Optional[str] = None, category: Optional[str] = None, date_from: Optional[str] = None,
              date_to: Optional[str] = None, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
@@ -210,7 +210,7 @@ def article(aid: str):
     return a
 
 
-# ------------------------------------------------------------------ cập nhật
+# --- cập nhật
 @app.get("/api/update")
 def update_status():
     snap = S.updates.snapshot()

@@ -1,13 +1,12 @@
 """Chuyển bảng (HTML, PDF, DOCX) sang bảng Markdown để giữ quan hệ hàng–cột.
 
-Trước đây bảng bị làm phẳng thành mỗi ô một dòng ("1", "Nguyễn Văn A", "Trường Cơ khí", "Đạt"...),
-nên LLM không biết số nào thuộc người nào. Dạng Markdown giữ mỗi hàng trên một dòng kèm tiêu đề cột:
+Nếu làm phẳng mỗi ô một dòng thì LLM không biết số nào thuộc người nào, nên giữ mỗi hàng 1 dòng:
 
     | TT | Họ và tên | Đơn vị | Kết quả |
     |---|---|---|---|
     | 1 | Nguyễn Văn A | Trường Cơ khí | Đạt |
 
-Bảng dùng để dàn trang (1 cột, hoặc 1 hàng) không phải bảng dữ liệu -> trả về None để xử lý như văn bản.
+Bảng dàn trang (1 cột hoặc 1 hàng) -> trả về None, xử lý như văn bản.
 """
 import re
 
@@ -113,7 +112,7 @@ def fill_merged(rows):
     return out
 
 
-# ------------------------------------------------------------------ HTML
+# --- Bảng HTML
 _CELL_BLOCKS = ["p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote"]
 _BULLET = re.compile(r"^[-–•+*·]+$")
 

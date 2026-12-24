@@ -57,13 +57,12 @@ def _clean_cell(text, max_len=240):
 
 
 def _pick_error_examples(rows, limit=10):
-    """Chọn tối đa 10 câu sai tiêu biểu (ưu tiên correctness=0, trải đều các qtype)."""
+    """Câu sai tiêu biểu: ưu tiên correctness=0, lấy xoay vòng qua các qtype cho đa dạng."""
     bad = [r for r in rows if r.get("correctness") == 0]
     partial = [r for r in rows if r.get("correctness") == 1]
     pool = bad + partial
     if not pool:
         return []
-    # Ưu tiên đa dạng loại câu hỏi trước khi lấp đầy đủ limit
     picked, seen = [], set()
     by_qtype = {}
     for r in pool:
@@ -148,7 +147,6 @@ def build_markdown(runs, max_errors=10):
             )
             lines.append("")
 
-    # Phân tích 10 câu sai tiêu biểu cho lần chạy chính (bỏ qua các lần chạy retrieval-only)
     lines.extend(["## 3. Phân tích lỗi tiêu biểu", ""])
     for run in runs:
         is_retr = bool(run["config"].get("retrieval_only")) or (

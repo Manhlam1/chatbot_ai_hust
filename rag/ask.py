@@ -7,8 +7,7 @@
     python rag/ask.py "câu hỏi" --category "Thông báo chung" --from 2026-10-01
     python rag/ask.py "câu hỏi" --no-decompose --no-verify   # bỏ các bước gọi thêm LLM (nhanh hơn)
 
-Luồng xử lý: (viết lại câu hỏi nối tiếp) -> (tách câu hỏi nhiều ý) -> tìm kiếm hybrid + rerank
--> LLM viết câu trả lời -> (LLM soát lại với tài liệu) -> gắn link nguồn.
+Luồng: viết lại câu hỏi nối tiếp -> tách câu hỏi nhiều ý -> hybrid + rerank -> LLM trả lời -> soát lại -> gắn nguồn.
 """
 import argparse
 import json
@@ -94,9 +93,8 @@ def _cells(line):
 
 
 def linearize_tables(text):
-    """Bảng Markdown -> mỗi hàng 1 dòng "Tên cột: giá trị; ..." (bỏ ô trống). Model nhỏ (Qwen 7B) đọc nhầm
-    cột khi bảng Markdown có nhiều ô trống; dạng tên cột - giá trị thì mỗi con số đi kèm tên cột của nó.
-    Chỉ dùng khi đưa vào prompt; dữ liệu lưu và giao diện vẫn giữ dạng bảng."""
+    """Bảng Markdown -> mỗi hàng 1 dòng "Tên cột: giá trị; ..." (bỏ ô trống).
+    Qwen 7B hay đọc nhầm cột khi bảng có nhiều ô trống, nên chỉ đổi dạng khi đưa vào prompt."""
     out, header = [], None
     for ln in text.split("\n"):
         s = ln.strip()
@@ -166,7 +164,6 @@ def looks_multi_part(question):
 
 
 def public_chunk(i, c):
-    """Thông tin 1 đoạn để hiển thị (web / debug)."""
     kind = c.get("kind") or "text"
     return {"n": i, "chunk_id": c["chunk_id"], "article_id": c["article_id"], "title": c["title"],
             "date": c["date"], "url": c["url"], "categories": c.get("categories", []),
@@ -190,7 +187,6 @@ class RAG:
     def llm(self):
         return get_llm(self.provider)
 
-    # ---------------------------------------------------------------- các bước dùng LLM
     @staticmethod
     def condense(llm, history, question):
         """Câu hỏi nối tiếp -> câu hỏi độc lập (dựa vào vài lượt hỏi đáp gần nhất)."""
@@ -222,12 +218,11 @@ class RAG:
             return draft, False
         if out.upper().startswith("OK"):  # "OK" kèm giải thích -> coi như không sửa
             return draft, False
-        # Model nhỏ hay chép lại nguyên bản nháp thay vì ghi OK -> so bỏ khoảng trắng/dấu câu
+        # model nhỏ hay chép lại nguyên bản nháp thay vì ghi OK
         if re.sub(r"\W+", "", out) == re.sub(r"\W+", "", draft):
             return draft, False
         return out, True
 
-    # ---------------------------------------------------------------- luồng chính
     def events(self, question, provider=None, filters=None, history=None, k=None,
                decompose=None, verify=None, stream=True):
         """Chạy cả luồng RAG, sinh ra các sự kiện (tên, dữ liệu) để web hiển thị dần:
@@ -302,7 +297,6 @@ class RAG:
                         "llm": llm.name, "timings": timings}
 
     def answer(self, question, **kw):
-        """Chạy cả luồng, trả về kết quả cuối (không streaming)."""
         kw.setdefault("stream", False)
         for ev, data in self.events(question, **kw):
             if ev == "final":

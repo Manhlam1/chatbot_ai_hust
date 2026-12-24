@@ -1,10 +1,5 @@
-"""Các chỉ số đánh giá tự động cho chatbot RAG (thuần Python, không phụ thuộc torch/config).
-
-Bao gồm 3 nhóm chỉ số:
-- Truy xuất (Retrieval): Hit@k, MRR, Recall@k (mức bài viết và mức đoạn văn).
-- Sinh câu trả lời (Generation): Token F1 (tiếng Việt), Number Recall, Citation Precision.
-- Từ chối (Refusal): Precision / Recall / F1 khi từ chối câu không trả lời được,
-  và tỉ lệ từ chối nhầm (False Refusal Rate) trên câu trả lời được.
+"""Chỉ số đánh giá tự động (thuần Python, không phụ thuộc torch/config): truy xuất (Hit@k, MRR,
+Recall@k), sinh câu trả lời (Token F1, Number Recall, Citation Precision) và từ chối.
 """
 from collections import Counter, defaultdict
 import re
@@ -17,18 +12,18 @@ _WS_RE = re.compile(r"\s+")
 
 
 def normalize_vi(text):
-    """Chuẩn hoá văn bản tiếng Việt: chữ thường, giữ nguyên dấu tiếng Việt, bỏ dấu câu và gộp khoảng trắng."""
+    """Chữ thường, giữ dấu tiếng Việt, bỏ dấu câu và trích dẫn [n], gộp khoảng trắng."""
     if not text:
         return ""
     s = unicodedata.normalize("NFC", str(text))
     s = _CITE_RE.sub(" ", s).lower()
-    # Giữ ký tự chữ cái (kể cả dấu tiếng Việt), chữ số và khoảng trắng; thay phần còn lại bằng dấu cách
+    # isalnum() vẫn đúng với chữ có dấu nên chỉ dấu câu bị thay bằng khoảng trắng
     chars = [ch if (ch.isalnum() or ch.isspace()) else " " for ch in s]
     return _WS_RE.sub(" ", "".join(chars)).strip()
 
 
 def token_f1(pred, gold):
-    """F1 mức từ (token) giữa câu trả lời dự đoán và đáp án chuẩn sau khi chuẩn hoá tiếng Việt."""
+    """F1 mức token sau khi chuẩn hoá."""
     p_toks = normalize_vi(pred).split()
     g_toks = normalize_vi(gold).split()
     if not p_toks and not g_toks:
@@ -45,7 +40,7 @@ def token_f1(pred, gold):
 
 
 def numbers_in(text):
-    """Trích tập các con số xuất hiện trong văn bản (đã loại bỏ chỉ số trích dẫn [n])."""
+    """Tập các con số trong văn bản (bỏ qua trích dẫn [n])."""
     if not text:
         return set()
     body = _CITE_RE.sub(" ", str(text))
@@ -58,7 +53,7 @@ def numbers_in(text):
 
 
 def _num_variants(n):
-    """Các biến thể tương đương của một con số (vd. 1.000 và 1000, 05 và 5)."""
+    """Coi 1.000 ~ 1000 và 05 ~ 5 là cùng một số."""
     v = {n}
     compact = n.replace(".", "").replace(",", "")
     if compact:
@@ -69,9 +64,9 @@ def _num_variants(n):
 
 
 def number_recall(pred, gold):
-    """Tỉ lệ các con số trong đáp án chuẩn xuất hiện trong câu trả lời dự đoán.
+    """Tỉ lệ con số trong đáp án chuẩn có mặt trong câu trả lời.
 
-    Trả về None nếu đáp án chuẩn không chứa con số nào (để không làm méo trung bình).
+    None nếu gold không có số nào, để không kéo lệch trung bình.
     """
     gold_nums = numbers_in(gold)
     if not gold_nums:
@@ -94,10 +89,7 @@ def _dedup_keep_order(items):
 
 
 def hit_at_k(retrieved_ids, gold_ids, k=5):
-    """1.0 nếu ít nhất một ID chuẩn (article_id hoặc chunk_id) nằm trong top-k truy xuất, ngược lại 0.0.
-
-    Trả về None nếu gold_ids rỗng (ví dụ câu hỏi không trả lời được).
-    """
+    """1.0 nếu có ID gold trong top-k, ngược lại 0.0; None nếu không có gold."""
     gold = set(gold_ids or [])
     if not gold:
         return None
@@ -106,10 +98,9 @@ def hit_at_k(retrieved_ids, gold_ids, k=5):
 
 
 def mrr(retrieved_ids, gold_ids, k=None):
-    """Mean Reciprocal Rank (1 / thứ hạng đầu tiên khớp gold; 0.0 nếu không khớp).
+    """1 / hạng đầu tiên khớp gold; None nếu không có gold.
 
-    Khử trùng lặp ID theo thứ tự (hữu ích khi nhiều đoạn thuộc cùng 1 bài viết).
-    Trả về None nếu gold_ids rỗng.
+    Khử trùng ID trước vì nhiều đoạn có thể thuộc cùng một bài.
     """
     gold = set(gold_ids or [])
     if not gold:
@@ -125,10 +116,7 @@ def mrr(retrieved_ids, gold_ids, k=None):
 
 
 def recall_at_k(retrieved_ids, gold_ids, k=5):
-    """Tỉ lệ các ID chuẩn được tìm thấy trong top-k (hữu ích cho câu hỏi nhiều ý có >= 2 bài nguồn).
-
-    Trả về None nếu gold_ids rỗng.
-    """
+    """Tỉ lệ ID gold nằm trong top-k (cho câu nhiều ý); None nếu không có gold."""
     gold = set(gold_ids or [])
     if not gold:
         return None
@@ -137,24 +125,21 @@ def recall_at_k(retrieved_ids, gold_ids, k=5):
 
 
 def hit_at_k_chunk(retrieved_chunk_ids, gold_chunk_ids, k=5):
-    """Biến thể Hit@k ở mức đoạn văn (chunk_id)."""
     return hit_at_k(retrieved_chunk_ids, gold_chunk_ids, k=k)
 
 
 def mrr_chunk(retrieved_chunk_ids, gold_chunk_ids, k=None):
-    """Biến thể MRR ở mức đoạn văn (chunk_id)."""
     return mrr(retrieved_chunk_ids, gold_chunk_ids, k=k)
 
 
 def recall_at_k_chunk(retrieved_chunk_ids, gold_chunk_ids, k=5):
-    """Biến thể Recall@k ở mức đoạn văn (chunk_id)."""
     return recall_at_k(retrieved_chunk_ids, gold_chunk_ids, k=k)
 
 
 def citation_precision(cited_idx, chunks, gold_article_ids):
-    """Tỉ lệ các số trích dẫn [n] hợp lệ mà trỏ tới bài viết thuộc gold_article_ids.
+    """Tỉ lệ trích dẫn [n] hợp lệ trỏ tới bài gold.
 
-    Trả về None nếu không có gold_article_ids hoặc bot không ghi số trích dẫn [n] nào.
+    None nếu không có gold hoặc bot không trích dẫn gì.
     """
     gold = set(gold_article_ids or [])
     if not gold or not cited_idx or not chunks:
@@ -172,16 +157,14 @@ def citation_precision(cited_idx, chunks, gold_article_ids):
 
 
 def is_unanswerable_row(row):
-    """Xác định dòng dữ liệu thuộc nhóm câu không trả lời được."""
     return row.get("qtype") == "unanswerable" or not row.get("gold_article_ids")
 
 
 def refusal_metrics(rows):
-    """Tính các chỉ số về khả năng từ chối:
-    - refusal_precision, refusal_recall, refusal_f1: trên nhóm bài toán phân loại từ chối
-      (positive = câu không trả lời được / bot từ chối).
-    - false_refusal_rate: tỉ lệ câu TRẢ LỜI ĐƯỢC nhưng bot lại từ chối nhầm.
-    - unanswerable_refusal_rate: tỉ lệ câu KHÔNG TRẢ LỜI ĐƯỢC mà bot từ chối đúng (= refusal_recall).
+    """Chỉ số từ chối, positive = câu không trả lời được.
+
+    false_refusal_rate: tỉ lệ câu trả lời được mà bot từ chối nhầm.
+    unanswerable_refusal_rate: bằng refusal_recall.
     """
     tp = fp = fn = tn = 0
     for r in rows:
@@ -221,7 +204,7 @@ def _mean(vals):
 
 
 def _summarize_group(rows):
-    """Tính trung bình tất cả chỉ số cho một nhóm các dòng kết quả đã chấm (loại bỏ dòng lỗi bot)."""
+    """Trung bình các chỉ số của một nhóm, bỏ dòng lỗi khi chạy bot."""
     n = len(rows)
     ok = [r for r in rows if not r.get("error")]
     n_valid = len(ok)
@@ -229,7 +212,7 @@ def _summarize_group(rows):
     corr_vals = [r.get("correctness") for r in ok if r.get("correctness") is not None]
     faith_vals = [r.get("faithfulness") for r in ok if r.get("faithfulness") is not None]
 
-    # Chỉ tính độ chính xác tuyệt đối (correctness == 2) và điểm chuẩn hoá về 0..1
+    # accuracy chỉ tính corr == 2, partial tính corr >= 1; *_norm đưa điểm 0-2 về 0-1
     acc_strict = (sum(1 for v in corr_vals if v == 2) / len(corr_vals)) if corr_vals else None
     acc_partial = (sum(1 for v in corr_vals if v >= 1) / len(corr_vals)) if corr_vals else None
     corr_mean = _mean(corr_vals)
@@ -275,7 +258,7 @@ def _summarize_group(rows):
 
 
 def aggregate(rows, by="qtype"):
-    """Tổng hợp chỉ số chung (`overall`) và theo từng nhóm (`by`, mặc định là `qtype`)."""
+    """Chỉ số chung (overall) và theo từng nhóm `by`."""
     groups = defaultdict(list)
     for r in rows:
         key = r.get(by) or "unknown"

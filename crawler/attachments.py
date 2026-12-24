@@ -1,9 +1,7 @@
 """Tải và đọc nội dung file đính kèm của bài viết (PDF, DOCX; DOC nếu máy có LibreOffice).
 
-Nhiều thông báo trên hust.edu.vn chỉ có vài dòng giới thiệu, nội dung chính (chỉ tiêu tuyển dụng,
-danh sách, lịch, điều kiện...) nằm trong file PDF/Word đính kèm. Module này trích chữ và bảng
-(giữ dạng bảng Markdown) từ các file đó, lưu vào bảng `attachments`; bước cắt đoạn sẽ đưa chúng
-vào chỉ mục như các đoạn của bài gốc.
+Nhiều thông báo chỉ có vài dòng, nội dung chính nằm trong file đính kèm. Chữ và bảng (dạng Markdown)
+được lưu vào bảng `attachments`, bước cắt đoạn coi chúng như đoạn của bài gốc.
 
     python crawler/attachments.py                 # xử lý file đính kèm chưa có trong DB
     python crawler/attachments.py --retry-errors  # thử lại các file lỗi mạng lần trước
@@ -41,7 +39,6 @@ class TooLarge(Exception):
     pass
 
 
-# ------------------------------------------------------------------ tiện ích
 def file_name(url):
     return unquote(Path(urlparse(url).path).name) or url
 
@@ -98,7 +95,6 @@ def _flat(rows):
     return "\n".join(" ".join(c for c in r if c) for r in normalize_rows(rows))
 
 
-# ------------------------------------------------------------------ đọc PDF
 def parse_pdf(data, max_pages=None):
     """Trả về (text, số trang). Bảng được nhận diện theo đường kẻ và chèn đúng vị trí dạng Markdown;
     chữ nằm trong vùng bảng không bị lặp lại ở phần văn bản."""
@@ -136,7 +132,6 @@ def parse_pdf(data, max_pages=None):
     return clean_text(raw), n_pages
 
 
-# ------------------------------------------------------------------ đọc DOCX / DOC
 def parse_docx(data):
     """Đọc đoạn văn và bảng theo đúng thứ tự trong file Word. Trả về (text, None)."""
     import docx
@@ -211,7 +206,6 @@ def parse_file(data, ext):
     return PARSERS[ext](data)
 
 
-# ------------------------------------------------------------------ tải
 def download(session, url, max_bytes):
     time.sleep(random.uniform(config.CRAWL_DELAY_MIN, config.CRAWL_DELAY_MAX))
     with session.get(url, timeout=60, stream=True) as r:

@@ -1,14 +1,14 @@
 # HUST News RAG — Chatbot hỏi đáp tin tức Đại học Bách khoa Hà Nội
 
-Chatbot **RAG (Retrieval-Augmented Generation)** trả lời câu hỏi tiếng Việt dựa trên tin tức đăng trên [hust.edu.vn](https://hust.edu.vn). Mỗi câu trả lời đều **kèm link bài nguồn**; khi dữ liệu không có thông tin, bot **từ chối thay vì bịa**.
+Chatbot RAG (Retrieval-Augmented Generation) trả lời câu hỏi tiếng Việt dựa trên tin tức đăng trên [hust.edu.vn](https://hust.edu.vn). Câu trả lời luôn kèm link bài nguồn; nếu dữ liệu không có thông tin thì bot từ chối chứ không tự bịa.
 
 ## Tính năng
 
-- **Tự thu thập dữ liệu**: crawl 15 chuyên mục tin của hust.edu.vn, tự cập nhật bài mới mỗi ngày lúc 12:00 (chỉ xử lý phần mới).
-- **Đọc file đính kèm và bảng**: trích chữ và bảng trong file PDF/DOCX đính kèm bài viết; bảng giữ nguyên cấu trúc hàng–cột.
-- **Tìm kiếm hybrid**: BM25 (SQLite FTS5, tách từ tiếng Việt) kết hợp tìm kiếm vector (multilingual-e5), sau đó rerank bằng cross-encoder; ưu tiên bài mới với câu hỏi có yếu tố thời gian.
-- **Chọn LLM**: Qwen 2.5 7B chạy local qua Ollama, hoặc bất kỳ API tương thích OpenAI (OpenAI, Gemini, Groq, OpenRouter…), đổi ngay trên giao diện.
-- **Giao diện web**: chat streaming, trích dẫn `[n]` bấm vào xem được đoạn tài liệu gốc, hỏi nối tiếp nhiều lượt, lọc theo chuyên mục / khoảng ngày, duyệt toàn bộ bài đã thu thập.
+- Thu thập dữ liệu: crawl 15 chuyên mục tin của hust.edu.vn, mỗi ngày lúc 12:00 tự lấy thêm bài mới (chỉ xử lý phần mới).
+- Đọc file đính kèm và bảng: lấy chữ và bảng trong file PDF/DOCX đính kèm bài viết, bảng giữ cấu trúc hàng–cột.
+- Tìm kiếm hybrid: BM25 (SQLite FTS5, có tách từ tiếng Việt) kết hợp vector (multilingual-e5), sau đó rerank bằng cross-encoder; câu hỏi có yếu tố thời gian thì ưu tiên bài mới.
+- Chọn LLM: Qwen 2.5 7B chạy local qua Ollama, hoặc API tương thích OpenAI (OpenAI, Gemini, Groq, OpenRouter…), đổi được ngay trên giao diện.
+- Giao diện web: chat streaming, bấm vào trích dẫn `[n]` để xem đoạn tài liệu gốc, hỏi nối tiếp nhiều lượt, lọc theo chuyên mục / khoảng ngày, xem lại các bài đã thu thập.
 
 ## Kiến trúc
 
@@ -47,7 +47,7 @@ flowchart LR
 
 ## Cài đặt
 
-Yêu cầu: Python 3.10+, khoảng 2 GB ổ đĩa cho model embedding và rerank. Nếu dùng Qwen local thì cần thêm [Ollama](https://ollama.com) và khoảng 4,7 GB cho model.
+Cần Python 3.10+ và khoảng 2 GB ổ đĩa cho model embedding và rerank. Nếu dùng Qwen local thì cài thêm [Ollama](https://ollama.com) và chừa khoảng 4,7 GB cho model.
 
 ```bash
 git clone https://github.com/Manhlam1/chatbot_ai_hust.git
@@ -59,16 +59,16 @@ pip install -r requirements.txt
 cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
 ```
 
-Model embedding và rerank được tải tự động ở lần chạy đầu vào `.cache/huggingface` trong thư mục dự án.
+Lần chạy đầu, model embedding và rerank sẽ tự tải về `.cache/huggingface` trong thư mục dự án.
 
-**LLM local (Qwen qua Ollama):**
+Dùng LLM local (Qwen qua Ollama):
 
 ```bash
 ollama pull qwen2.5:7b
 ollama serve
 ```
 
-**Hoặc LLM qua API:** điền 3 biến trong `.env`:
+Hoặc dùng LLM qua API, điền 3 biến trong `.env`:
 
 ```ini
 LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
@@ -85,13 +85,13 @@ python web/app.py         # mở http://127.0.0.1:8000
 
 Giao diện web có 3 tab:
 
-- **Hỏi đáp**: chọn LLM, lọc chuyên mục / khoảng ngày; bấm vào số `[n]` để xem đoạn tài liệu đã dùng.
-- **Bài viết**: tìm và đọc các bài đã thu thập.
-- **Hệ thống**: thống kê dữ liệu, lịch cập nhật, nút **Cập nhật ngay**.
+- Hỏi đáp: chọn LLM, lọc chuyên mục / khoảng ngày; bấm vào số `[n]` để xem đoạn tài liệu đã dùng.
+- Bài viết: tìm và đọc các bài đã thu thập.
+- Hệ thống: thống kê dữ liệu, lịch cập nhật và nút "Cập nhật ngay".
 
-Khi web server đang chạy, dữ liệu tự cập nhật mỗi ngày lúc 12:00 (đổi bằng `UPDATE_TIME` trong `.env`).
+Khi web server đang chạy, dữ liệu tự cập nhật mỗi ngày lúc 12:00 (đổi giờ bằng `UPDATE_TIME` trong `.env`).
 
-**Dòng lệnh:**
+Dùng dòng lệnh:
 
 ```bash
 python rag/ask.py "Đại học Bách khoa Hà Nội được trao huân chương gì?"
@@ -104,7 +104,7 @@ python rag/index.py --stats                    # thống kê dữ liệu
 
 ## Cấu hình
 
-Mọi tham số nằm trong `.env` (xem đầy đủ trong [`.env.example`](.env.example)). Một số tham số chính:
+Các tham số đặt trong `.env` (danh sách đầy đủ ở [`.env.example`](.env.example)). Một số tham số chính:
 
 | Biến | Ý nghĩa | Mặc định |
 |---|---|---|
@@ -143,6 +143,6 @@ Danh sách chuyên mục cần thu thập và số bài mỗi mục nằm trong 
 
 ## Ghi chú
 
-- Dự án học tập. Crawler tuân thủ `robots.txt` của hust.edu.vn, chỉ truy cập trang tin công khai và nghỉ 1–2 giây giữa các request.
-- Nội dung bài viết thuộc bản quyền của Đại học Bách khoa Hà Nội. Repo không kèm dữ liệu đã crawl; chạy `python update.py` để tạo dữ liệu.
-- File `.env` chứa API key nên không được đưa lên Git (đã có trong `.gitignore`).
+- Đây là dự án học tập. Crawler tuân thủ `robots.txt` của hust.edu.vn, chỉ truy cập trang tin công khai và nghỉ 1–2 giây giữa các request.
+- Nội dung bài viết thuộc bản quyền của Đại học Bách khoa Hà Nội. Repo không kèm dữ liệu đã crawl, chạy `python update.py` để tự tạo.
+- File `.env` chứa API key nên không đưa lên Git (đã có trong `.gitignore`).

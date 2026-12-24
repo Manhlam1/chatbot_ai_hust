@@ -1,4 +1,4 @@
-"""Chạy chatbot RAG trên bộ test và lưu toàn bộ dự đoán + ngữ cảnh truy xuất.
+"""Chạy chatbot trên testset, lưu câu trả lời kèm ngữ cảnh truy xuất.
 
 Ví dụ:
     python eval/run_eval.py --testset eval/data/testset.jsonl --provider api --mode hybrid --tag api_hybrid
@@ -6,9 +6,7 @@ Ví dụ:
     python eval/run_eval.py --testset eval/data/testset.jsonl --provider api --mode hybrid --no-rerank --tag api_hybrid_norerank
     python eval/run_eval.py --testset eval/data/testset.jsonl --provider ollama --mode hybrid --tag qwen_hybrid --resume
 
-Đầu ra:
-- eval/results/<tag>/predictions.jsonl : câu trả lời, chunk truy xuất, context, thời gian chạy từng câu
-- eval/results/<tag>/config.json       : cấu hình lần chạy (không lưu API key)
+Đầu ra: eval/results/<tag>/predictions.jsonl và config.json (không lưu API key).
 """
 import argparse
 from datetime import datetime, timezone
@@ -25,7 +23,7 @@ import config  # noqa: E402
 from rag.ask import RAG, format_context  # noqa: E402
 from rag.index import Retriever  # noqa: E402
 
-MAX_CONTEXT_CHARS = 6000
+MAX_CONTEXT_CHARS = 6000  # cắt context lưu lại cho judge để prompt chấm không quá dài
 
 
 def _load_jsonl(path):
@@ -38,7 +36,7 @@ def _load_jsonl(path):
 
 
 def _load_done_ids(path):
-    """Đọc các ID đã chạy thành công (không có lỗi) trong predictions.jsonl."""
+    """ID đã chạy thành công trong predictions.jsonl."""
     done = set()
     if path.exists():
         for ln in path.read_text(encoding="utf-8").splitlines():
@@ -54,7 +52,7 @@ def _load_done_ids(path):
 
 
 def _prepare_resume(path):
-    """Dọn các dòng lỗi cũ và khử trùng ID (giữ dòng cuối) trước khi chạy tiếp --resume."""
+    """Khi --resume: bỏ dòng lỗi cũ, khử trùng ID (giữ dòng cuối)."""
     if not path.exists():
         return set()
     kept_order = []
@@ -157,7 +155,7 @@ def main():
 
     sleep_s = float(os.getenv("EVAL_SLEEP", "0")) if args.sleep is None else float(args.sleep)
 
-    # Khởi tạo Retriever 1 lần để không tải lại model embedding/rerank mỗi câu
+    # dùng chung 1 Retriever để không tải lại model embedding/rerank mỗi câu
     k = args.k or config.TOP_K
     retriever = Retriever(mode=args.mode, rerank=False if args.no_rerank else None)
     rag = None
@@ -170,7 +168,7 @@ def main():
             verify=True if args.verify else None,
             retriever=retriever,
         )
-        # Kiểm tra kết nối LLM trước khi chạy cả bộ test (tránh ghi hàng trăm dòng lỗi khi Ollama chết)
+        # thử gọi LLM trước, tránh ghi cả trăm dòng lỗi khi Ollama chưa chạy
         try:
             rag.llm.chat([{"role": "user", "content": "Trả lời: OK"}], max_tokens=5)
         except Exception as e:

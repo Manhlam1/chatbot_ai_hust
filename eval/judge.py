@@ -1,8 +1,5 @@
-"""Chấm điểm kết quả chạy chatbot (predictions.jsonl -> judged.jsonl).
-
-Kết hợp 2 nhóm chấm điểm:
-1. Chỉ số tự động (eval/metrics.py): Hit@1/3/5, MRR, Recall@5, Token F1, Number Recall, Citation Precision.
-2. LLM-as-a-Judge (eval/judge_llm.py): chấm `correctness` (0-2), `faithfulness` (0-2) và `reason` (1 câu).
+"""Chấm điểm predictions.jsonl -> judged.jsonl: chỉ số tự động (eval/metrics.py)
+và LLM judge (correctness, faithfulness 0-2 kèm reason).
 
 Ví dụ:
     python eval/judge.py eval/results/api_hybrid/predictions.jsonl
@@ -72,7 +69,7 @@ def _load_jsonl(path):
 
 
 def _prepare_resume(out_path, pred_by_id):
-    """Dọn dòng judged lỗi/lệch bản dự đoán hiện tại và khử trùng ID trước khi --resume."""
+    """Khi --resume: bỏ dòng lỗi hoặc lệch với predictions hiện tại, khử trùng ID."""
     if not out_path.exists():
         return set()
     kept_order = []
@@ -112,7 +109,6 @@ def _prepare_resume(out_path, pred_by_id):
 
 
 def compute_auto_metrics(row):
-    """Tính toàn bộ chỉ số tự động cho một dòng dự đoán."""
     retrieved = row.get("retrieved") or []
     ret_aids = [c.get("article_id") for c in retrieved]
     ret_cids = [c.get("chunk_id") for c in retrieved]
@@ -196,7 +192,7 @@ def main():
                 out["judge_reason"] = "Chế độ retrieval-only: không chấm câu trả lời."
             elif not args.no_llm:
                 out["judge_model"] = judge.model
-                # Tiết kiệm quota API cho các trường hợp từ chối đã xác định rõ
+                # bot đã từ chối thì chấm luôn, khỏi tốn quota judge
                 if not unans and refused:
                     out["correctness"] = 0
                     out["faithfulness"] = 2

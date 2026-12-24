@@ -1,10 +1,8 @@
 """Cắt bài viết thành các đoạn (chunk) ~300–500 từ, chồng lấn ~50 từ.
 
-Từ bản 3: bảng (dạng Markdown) được cắt riêng theo hàng và luôn kèm hàng tiêu đề cột; nội dung file
-đính kèm (PDF/DOCX) được cắt thành các đoạn riêng, gắn với bài gốc và ghi tên file nguồn.
+Bảng Markdown cắt riêng theo hàng (luôn kèm hàng tiêu đề cột); file đính kèm cắt thành đoạn riêng.
 
-Thường không cần chạy riêng: `python rag/index.py` (hoặc update.py) tự cắt đoạn các bài mới/đã sửa.
-Chạy riêng để xem thống kê:  python rag/chunk.py
+Xem thống kê:  python rag/chunk.py   (index.py / update.py đã tự cắt đoạn)
 """
 import re
 import sys
@@ -15,7 +13,7 @@ import config  # noqa: E402
 
 
 def split_long_paragraph(para, max_words):
-    """Đoạn văn quá dài thì tách theo câu, gom lại sao cho mỗi phần <= max_words."""
+    """Tách đoạn văn dài theo câu, mỗi phần <= max_words."""
     sentences = re.split(r"(?<=[.!?…])\s+", para)
     parts, cur = [], []
     for s in sentences:
@@ -68,8 +66,7 @@ def chunk_text(text, size=None, overlap=None, max_words=500):
 
 
 def chunker_version():
-    """Phiên bản + tham số của bộ cắt đoạn. Đổi giá trị nào thì các bài tự được cắt lại ở lần
-    `python rag/index.py` sau (đoạn có nội dung y hệt vẫn giữ embedding cũ)."""
+    """Đổi giá trị nào ở đây thì lần index sau các bài được cắt lại."""
     return f"v3:{config.CHUNK_SIZE}:{config.CHUNK_OVERLAP}:{config.TABLE_CHUNK_WORDS}"
 
 
@@ -78,9 +75,8 @@ def is_table_line(line):
 
 
 def split_blocks(text):
-    """Tách văn bản thành phần chữ thường và các bảng Markdown.
-    Trả về (các dòng chữ thường, [(chú thích, [dòng bảng])]). Chú thích = 1–3 dòng ngắn ngay trên bảng
-    (tên bảng, tên đơn vị...), để đoạn bảng tự đủ nghĩa khi đứng riêng."""
+    """Trả về (các dòng chữ thường, [(chú thích, [dòng bảng])]).
+    Chú thích là 1–3 dòng ngắn ngay trên bảng, để đoạn bảng đủ nghĩa khi đứng riêng."""
     lines = [ln.strip() for ln in text.split("\n")]
     plain, tables = [], []
     i = 0
@@ -128,8 +124,7 @@ def chunk_table(caption, block, max_words=None):
 
 
 def embed_text(chunk):
-    """Văn bản dùng để embed / BM25 / rerank: ghép tiêu đề và ngày vào đầu (và tên file nếu là
-    nội dung file đính kèm)."""
+    """Text dùng cho embed / BM25 / rerank: thêm tiêu đề, ngày (và tên file) vào đầu."""
     head = f"[{chunk['title']}] ({chunk['date']})"
     if chunk.get("source_name"):
         head += f"\nTệp đính kèm: {chunk['source_name']}"
@@ -146,9 +141,7 @@ def _pieces(text):
 
 
 def make_chunks(article):
-    """Cắt 1 bài -> danh sách chunk kèm metadata.
-    Thứ tự: đoạn chữ của bài, đoạn bảng của bài, rồi nội dung từng file đính kèm đọc được
-    (article['attachment_docs'] = [{url, name, text}], do store.articles_to_chunk điền)."""
+    """Thứ tự: chữ của bài, bảng của bài, rồi các file trong article['attachment_docs']."""
     pieces = [(k, t, None) for k, t in _pieces(article.get("text") or "")]
     for doc in article.get("attachment_docs") or []:
         pieces += [("attachment" if k == "text" else "table", t, doc) for k, t in _pieces(doc.get("text") or "")]

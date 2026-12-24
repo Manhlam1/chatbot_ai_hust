@@ -1,19 +1,11 @@
-"""Sinh bộ câu hỏi kiểm thử (testset) tự động từ cơ sở dữ liệu SQLite (data/hust.db).
-
-Gồm 3 nhóm:
-- Câu hỏi đơn phân tầng (text / table / attachment)
-- Câu hỏi nhiều ý ghép từ 2 bài viết (multi)
-- Câu hỏi không trả lời được (unanswerable): gồm 2 kiểu là "near_miss" (hỏi đúng chủ đề một bài
-  thật nhưng hỏi chi tiết bài không có, kiểm soát tỉ lệ bằng --neg-near-ratio) và "out_of_scope"
-  (ngoài phạm vi tin tức công khai).
+"""Sinh testset từ data/hust.db: câu hỏi đơn (text/table/attachment), câu nhiều ý (2 bài)
+và câu không trả lời được (near_miss: đúng bài nhưng hỏi chi tiết bài không có; out_of_scope).
 
 Ví dụ:
     python eval/gen_testset.py --n 100 --n-multi 10 --n-neg 20 --seed 42
     python eval/gen_testset.py --n 100 --n-neg 20 --neg-near-ratio 0.75 --resume
 
-Đầu ra:
-- eval/data/testset.jsonl      : danh sách câu hỏi, đáp án chuẩn, loại câu hỏi, bài/đoạn nguồn
-- eval/data/testset_meta.json  : thông tin snapshot DB, seed, model sinh bộ test
+Đầu ra: eval/data/testset.jsonl và eval/data/testset_meta.json (snapshot DB, seed, model).
 """
 import argparse
 from datetime import datetime, timezone
@@ -124,7 +116,6 @@ def _word_count(text):
 
 
 def _load_chunks(db_path=None, min_words=60):
-    """Đọc toàn bộ chunk đủ dài kèm metadata bài viết từ SQLite."""
     sql = """
         SELECT c.chunk_id, c.article_id, c.chunk_index, c.text,
                COALESCE(c.kind, 'text') AS kind, c.source_name, c.source_url,
@@ -144,7 +135,7 @@ def _load_chunks(db_path=None, min_words=60):
 
 
 def _load_articles(db_path=None, min_chars=800):
-    """Đọc các bài viết đủ dài từ bảng articles để sinh câu unanswerable kiểu near-miss."""
+    """Bài đủ dài để sinh câu near-miss."""
     sql = """
         SELECT id, title, date, url, text
         FROM articles
@@ -156,7 +147,7 @@ def _load_articles(db_path=None, min_chars=800):
 
 
 def _stratified_sample(chunks, n, rng):
-    """Lấy mẫu phân tầng: ~60% text, ~20% table, ~20% attachment (bù từ nhóm khác nếu thiếu)."""
+    """~60% text, ~20% table, ~20% attachment; thiếu nhóm nào thì bù từ nhóm khác."""
     att_pool = [c for c in chunks if (c.get("source_name") or "").strip() or c.get("kind") == "attachment"]
     att_ids = {c["chunk_id"] for c in att_pool}
     table_pool = [c for c in chunks if c["chunk_id"] not in att_ids and c.get("kind") == "table"]
@@ -175,7 +166,7 @@ def _stratified_sample(chunks, n, rng):
 
     def take(pool, target, prefer_unique_article=True):
         got = []
-        # Ưu tiên mỗi bài viết tối đa 1 chunk để tăng độ đa dạng
+        # mỗi bài tối đa 1 chunk cho đa dạng, thiếu mới lấy trùng bài
         if prefer_unique_article:
             for c in pool:
                 if len(got) >= target:
@@ -183,7 +174,6 @@ def _stratified_sample(chunks, n, rng):
                 if c["article_id"] not in used_articles:
                     got.append(c)
                     used_articles.add(c["article_id"])
-        # Nếu vẫn chưa đủ thì lấy thêm kể cả trùng bài
         picked_cids = {c["chunk_id"] for c in got}
         for c in pool:
             if len(got) >= target:
@@ -198,7 +188,6 @@ def _stratified_sample(chunks, n, rng):
     p_text = [(c, "text") for c in take(text_pool, n_text)]
     picked = p_text + p_table + p_att
 
-    # Bù nếu tổng chưa đạt n
     if len(picked) < n:
         picked_cids = {c["chunk_id"] for c, _ in picked}
         leftovers = []
@@ -212,8 +201,7 @@ def _stratified_sample(chunks, n, rng):
 
 
 def _pick_multi_pairs(chunks, n_multi, rng):
-    """Chọn n_multi cặp chunk từ 2 bài viết khác nhau."""
-    # Ưu tiên đoạn văn bản/bảng rõ ràng, mỗi bài lấy đại diện 1 đoạn
+    """Ghép cặp chunk từ 2 bài khác nhau (mỗi bài 1 đoạn đại diện)."""
     by_article = {}
     shuffled = list(chunks)
     rng.shuffle(shuffled)
@@ -292,7 +280,7 @@ def main():
 
     all_records = dict(existing)
 
-    # 1. Câu hỏi đơn (factoid / number / table / attachment)
+    # câu hỏi đơn
     for idx, (c, stratum) in enumerate(single_plan, 1):
         qid = f"q_{idx:03d}"
         if qid in existing:
@@ -342,7 +330,7 @@ def main():
         except Exception as e:
             print(f"[{qid}] LỖI: {e}", file=sys.stderr)
 
-    # 2. Câu hỏi nhiều ý (multi)
+    # câu hỏi nhiều ý
     for idx, (ca, cb) in enumerate(multi_plan, 1):
         qid = f"m_{idx:03d}"
         if qid in existing:
@@ -378,7 +366,7 @@ def main():
         except Exception as e:
             print(f"[{qid}] LỖI: {e}", file=sys.stderr)
 
-    # 3. Câu hỏi không trả lời được (unanswerable): near_miss + out_of_scope
+    # câu không trả lời được; ưu tiên bài chưa dùng làm gold cho near_miss
     prev_neg = [r["question"] for r in all_records.values() if r.get("qtype") == "unanswerable"]
     titles_snippet = "\n".join(f"- {t}" for t in sample_titles[:25])
     n_near = max(0, min(args.n_neg, round(args.n_neg * args.neg_near_ratio)))
@@ -455,7 +443,7 @@ def main():
         except Exception as e:
             print(f"[{qid}] LỖI: {e}", file=sys.stderr)
 
-    # Ghi metadata gắn testset với snapshot DB hiện tại
+    # metadata gắn testset với snapshot DB hiện tại
     by_qtype = {}
     for r in all_records.values():
         by_qtype[r["qtype"]] = by_qtype.get(r["qtype"], 0) + 1

@@ -1,7 +1,4 @@
-"""Cấu hình chung cho toàn dự án.
-
-Mọi tham số có thể đổi qua file .env (hoặc biến môi trường) mà không phải sửa code.
-"""
+"""Cấu hình chung. Mọi tham số có thể đổi qua file .env hoặc biến môi trường."""
 import os
 from pathlib import Path
 
@@ -19,8 +16,8 @@ def _bool(name, default):
     return str(_get(name, default)).strip().lower() in ("1", "true", "yes", "on")
 
 
-# --- Cache model đặt trong thư mục dự án. Phải đặt TRƯỚC khi import
-# sentence_transformers. Muốn dùng cache chung của máy thì đặt HF_HOME trong .env/biến môi trường.
+# Cache model trong thư mục dự án, phải đặt TRƯỚC khi import sentence_transformers.
+# Muốn dùng cache chung của máy thì đặt HF_HOME trong .env.
 os.environ.setdefault("HF_HOME", str(ROOT / ".cache" / "huggingface"))
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")  # Windows không bật symlink, cảnh báo vô hại
 
@@ -85,8 +82,7 @@ FUSION = _get("FUSION", "weighted").lower()
 HYBRID_ALPHA = float(_get("HYBRID_ALPHA", 0.6))  # trọng số vector trong weighted (0..1)
 RRF_K = int(_get("RRF_K", 60))
 TOP_K = int(_get("TOP_K", 5))
-# Mỗi nhánh (vector, BM25) lấy bao nhiêu ứng viên trước khi trộn. Chỉ ứng viên mới được đọc text từ DB,
-# nên chi phí tìm kiếm gần như không tăng theo số bài.
+# Số ứng viên mỗi nhánh (vector, BM25) trước khi trộn; chỉ ứng viên mới đọc text từ DB.
 CANDIDATES_PER_RETRIEVER = int(_get("CANDIDATES_PER_RETRIEVER", 100))
 # Khi điểm 2 chunk chênh nhau ít hơn ngưỡng này thì ưu tiên bài mới hơn
 RECENCY_TIE_EPS = float(_get("RECENCY_TIE_EPS", 0.02))
@@ -99,9 +95,8 @@ RECENCY_HALF_LIFE_DAYS = float(_get("RECENCY_HALF_LIFE_DAYS", 60))
 BM25_TOKENIZER = _get("BM25_TOKENIZER", "word+syllable").lower()
 # Tối đa bao nhiêu đoạn của CÙNG một bài trong top-k (để chừa chỗ cho bài khác). 0 = không giới hạn
 MAX_CHUNKS_PER_ARTICLE = int(_get("MAX_CHUNKS_PER_ARTICLE", 2))
-# Đoạn có điểm chuẩn hoá (0..1 trên các ứng viên) >= ngưỡng này vẫn được lấy dù bài đã đủ số đoạn ở trên:
-# giới hạn chỉ chặn đoạn yếu hơn hẳn, không chặn đoạn gần bằng hạng 1 (vd. bảng dài bị cắt thành nhiều
-# đoạn, đáp án nằm ở đoạn thứ 3). 0 = luôn giới hạn cứng.
+# Đoạn có điểm chuẩn hoá >= ngưỡng này vẫn được lấy dù bài đã đủ số đoạn (vd. bảng dài bị cắt nhiều
+# đoạn, đáp án ở đoạn thứ 3). 0 = luôn giới hạn cứng.
 MAX_CHUNKS_BYPASS_SCORE = float(_get("MAX_CHUNKS_BYPASS_SCORE", 0.8))
 
 # --- Reranker: lấy RERANK_CANDIDATES đoạn theo hybrid rồi cho cross-encoder chấm lại
@@ -115,17 +110,15 @@ RERANK_WEIGHT = float(_get("RERANK_WEIGHT", 0.7))
 # --- Các bước dùng thêm LLM (mỗi bước thêm 1 lần gọi LLM / câu hỏi)
 # Tách câu hỏi nhiều ý ("A và B") thành các câu hỏi con, tìm riêng rồi gộp
 QUERY_DECOMPOSE = _bool("QUERY_DECOMPOSE", "true")
-# Sau khi trả lời, cho LLM soát lại từng ý với tài liệu và sửa nếu có ý không có căn cứ.
-# Mặc định TẮT: thử với Qwen 2.5 7B thì model không phát hiện được lỗi gán nhầm
-# mà mỗi câu chậm thêm ~20s. Nên bật khi dùng LLM mạnh hơn qua API.
+# LLM soát lại câu trả lời với tài liệu. Mặc định tắt: Qwen 2.5 7B không bắt được lỗi gán nhầm
+# mà chậm thêm ~20s/câu. Nên bật khi dùng LLM mạnh hơn qua API.
 VERIFY_ANSWER = _bool("VERIFY_ANSWER", "false")
 # Hội thoại nhiều lượt: viết lại câu hỏi nối tiếp ("còn năm ngoái thì sao?") thành câu hỏi độc lập
 CONDENSE_FOLLOWUP = _bool("CONDENSE_FOLLOWUP", "true")
 HISTORY_TURNS = int(_get("HISTORY_TURNS", 3))
 
 # --- LLM
-# LLM_PROVIDER mặc định: ollama (Qwen chạy local) | api (mọi API tương thích OpenAI: OpenAI, Gemini,
-# Groq, OpenRouter, DeepSeek...). Trên web có thể đổi qua lại từng câu hỏi.
+# ollama (Qwen chạy local) | api (API tương thích OpenAI). Trên web đổi được từng câu hỏi.
 LLM_PROVIDER = _get("LLM_PROVIDER", "ollama").lower()
 OLLAMA_BASE_URL = _get("OLLAMA_BASE_URL", "http://localhost:11434/v1")
 OLLAMA_MODEL = _get("OLLAMA_MODEL", "qwen2.5:7b")

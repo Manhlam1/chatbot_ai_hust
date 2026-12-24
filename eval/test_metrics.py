@@ -1,6 +1,6 @@
-"""Kiểm thử nhẹ cho eval/metrics.py (không cần torch hay kết nối mạng).
+"""Test nhanh cho eval/metrics.py (không cần torch hay mạng).
 
-Chạy trực tiếp:
+Chạy:
     python eval/test_metrics.py
 """
 from pathlib import Path
@@ -14,7 +14,7 @@ from eval import metrics  # noqa: E402
 
 def test_normalize_and_token_f1():
     assert metrics.normalize_vi("Đại học Bách khoa Hà Nội [1][2]!") == "đại học bách khoa hà nội"
-    # Giữ nguyên dấu tiếng Việt (khác biệt giữa "bàn" và "bạn")
+    # phải giữ dấu: "bàn" khác "bạn"
     assert metrics.normalize_vi("bàn") != metrics.normalize_vi("bạn")
     assert abs(metrics.token_f1("Đại học Bách khoa Hà Nội [1]", "Đại học Bách khoa Hà Nội.") - 1.0) < 1e-9
     f1 = metrics.token_f1("Bách khoa Hà Nội", "Đại học Bách khoa Hà Nội")
@@ -49,7 +49,6 @@ def test_retrieval_metrics():
     assert metrics.hit_at_k(ret_aids, [], k=5) is None
     assert metrics.mrr(ret_aids, []) is None
 
-    # Mức chunk
     ret_cids = ["c1", "c2", "c3"]
     assert metrics.hit_at_k_chunk(ret_cids, ["c2"], k=2) == 1.0
     assert abs(metrics.mrr_chunk(ret_cids, ["c3"]) - (1.0 / 3.0)) < 1e-9

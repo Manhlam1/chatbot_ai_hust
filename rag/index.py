@@ -64,7 +64,6 @@ def rerank_scores(query, passages):
                                         show_progress_bar=False), dtype=np.float32)
 
 
-# ======================================================================= dựng chỉ mục
 def _fill_fts(conn, tokenizer, log=print):
     """Tạo và điền bảng FTS cho 1 cách tách từ từ toàn bộ đoạn đã có."""
     table = store.fts_table(tokenizer)
@@ -89,7 +88,6 @@ def build_index(full=False, rechunk=False, log=print, db_path=None):
             _fill_fts(conn, config.BM25_TOKENIZER, log)
         modes = store.fts_tables(conn)  # cập nhật mọi bảng BM25 đang có
 
-        # 1. Cắt đoạn các bài mới / đã sửa
         arts = store.articles_to_chunk(conn, all_=rechunk, version=chunker_version())
         for i, a in enumerate(arts, 1):
             chunks = make_chunks(a)
@@ -105,7 +103,7 @@ def build_index(full=False, rechunk=False, log=print, db_path=None):
         log(f"Cắt đoạn: {len(arts)} bài mới/đã sửa" + (f" (kèm {n_att} file đính kèm)" if n_att else "") +
             f" -> {summary['chunks_written']} đoạn")
 
-        # 2. Embed các đoạn chưa có vector (hoặc vector của model khác)
+        # embed đoạn chưa có vector hoặc vector của model khác
         if full:
             store.clear_embeddings(conn)
         todo = store.chunks_to_embed(conn, model_name)
@@ -131,7 +129,6 @@ def build_index(full=False, rechunk=False, log=print, db_path=None):
     return summary
 
 
-# ======================================================================= tìm kiếm
 TEMPORAL_RE = re.compile(
     r"gần đây|mới nhất|mới đây|sắp tới|sắp diễn ra|vừa qua|vừa rồi|hiện nay|hiện tại|đang diễn ra|"
     r"tuần (này|tới|sau|trước)|tháng (này|tới|sau|trước)|năm nay|hôm nay|hôm qua|ngày mai|latest|recent",
@@ -158,13 +155,9 @@ def _age_days(d, today):
 
 
 class Retriever:
-    """Tìm kiếm 2 tầng, chịu được dữ liệu lớn:
-    1. Lấy ứng viên: vector (nhân ma trận numpy trên RAM) + BM25 (FTS5 trên đĩa), mỗi nhánh
-       CANDIDATES_PER_RETRIEVER đoạn, có lọc theo chuyên mục / khoảng ngày -> trộn (weighted hoặc RRF).
-    2. Chỉ đọc text của RERANK_CANDIDATES ứng viên tốt nhất từ SQLite, cho cross-encoder chấm lại,
-       cộng điểm bài mới nếu câu hỏi có yếu tố thời gian, rồi chọn top-k (mỗi bài tối đa N đoạn).
-    Tự nạp lại vector khi lượt cập nhật dữ liệu tăng index_version (web server không cần khởi động lại).
-    Mọi tham số mặc định lấy từ config, truyền vào để ghi đè (dùng khi so sánh trong eval)."""
+    """Tìm kiếm 2 tầng: (1) lấy ứng viên từ vector (numpy trên RAM) + BM25 (FTS5) rồi trộn;
+    (2) đọc text các ứng viên tốt nhất, rerank, cộng điểm bài mới, chọn top-k.
+    Tự nạp lại khi index_version tăng. Tham số mặc định lấy từ config, truyền vào để ghi đè (eval)."""
 
     def __init__(self, mode=None, alpha=None, tokenizer=None, rerank=None, max_per_article=None,
                  fusion=None, db_path=None, bypass_score=None):
@@ -190,7 +183,6 @@ class Retriever:
                   f"Chạy lại: python rag/index.py --full", file=sys.stderr)
         self.reload()
 
-    # ---------------------------------------------------------------- nạp dữ liệu
     def _conn(self):
         return store.connect(self.db_path, readonly=True)
 
@@ -238,9 +230,8 @@ class Retriever:
             s += f" (trừ đoạn điểm >= {self.bypass_score:g})" if self.bypass_score else ""
         return s
 
-    # ---------------------------------------------------------------- lọc
     def _mask(self, filters):
-        """Mảng bool: đoạn nào thoả bộ lọc. None = không lọc."""
+        """Mảng bool các đoạn thoả bộ lọc; None = không lọc."""
         if not filters:
             return None
         n = len(self.ids)
@@ -255,7 +246,6 @@ class Retriever:
             mask &= self.meta["date"] <= filters["date_to"]
         return mask
 
-    # ---------------------------------------------------------------- tầng 1: lấy ứng viên
     def _candidates(self, query, mask, n_out):
         """Trả về danh sách (chunk id, hybrid, vec, bm25) đã xếp hạng, dài tối đa n_out."""
         N = config.CANDIDATES_PER_RETRIEVER
@@ -308,8 +298,7 @@ class Retriever:
             final = np.array([(1 / (k + vec_rank[p] + 1) if p in vec_rank else 0) +
                               (1 / (k + bm_rank[p] + 1) if p in bm_rank else 0) for p in cand], dtype=np.float32)
         else:
-            # weighted: chuẩn hoá về 0..1 theo thang của TOÀN BỘ dữ liệu (min vector trên mọi đoạn hợp lệ,
-            # BM25 nhỏ nhất = 0) để kết quả không phụ thuộc vào số ứng viên lấy ra.
+            # chuẩn hoá theo thang của toàn bộ đoạn hợp lệ (BM25 min = 0) để điểm không phụ thuộc số ứng viên
             sv = vec_all if mask is None else vec_all[mask]
             lo, hi = float(sv.min()), float(sv.max())
             vn = (vec - lo) / (hi - lo) if hi - lo > 1e-9 else np.zeros_like(vec)
@@ -319,7 +308,6 @@ class Retriever:
         order = np.argsort(-final)[:n_out]
         return [(int(self.ids[cand[i]]), float(final[i]), float(vec[i]), float(bms[i])) for i in order]
 
-    # ---------------------------------------------------------------- tầng 2: rerank + xếp hạng
     def ranked(self, query, k=None, filters=None):
         """Danh sách ứng viên đã xếp hạng (chưa giới hạn số đoạn/bài, chưa cắt top-k)."""
         k = k or config.TOP_K
@@ -339,7 +327,6 @@ class Retriever:
             if cid in rows:
                 cands.append(dict(rows[cid], score=hy, hybrid_score=hy, vec_score=v, bm25_score=b))
         if self.rerank and cands:
-            # Cross-encoder đọc cả câu hỏi lẫn đoạn văn cùng lúc -> chấm độ liên quan kỹ hơn
             ce = rerank_scores(query, [c["embed_text"] for c in cands])
             w = config.RERANK_WEIGHT
             mixed = w * _minmax(ce) + (1 - w) * _minmax([c["hybrid_score"] for c in cands])
@@ -357,8 +344,7 @@ class Retriever:
                     0.5, _age_days(c["date"], today) / config.RECENCY_HALF_LIFE_DAYS)
                 c["norm_score"] += c["recency_boost"]
         cands.sort(key=lambda c: -c["norm_score"])
-        # Ưu tiên bài mới hơn khi điểm gần bằng nhau: đổi chỗ 2 chunk kề nhau nếu
-        # điểm chuẩn hoá chênh < RECENCY_TIE_EPS và chunk sau mới hơn.
+        # điểm chênh < RECENCY_TIE_EPS thì đẩy bài mới hơn lên trước
         eps = config.RECENCY_TIE_EPS
         changed = True
         while changed:
@@ -371,9 +357,8 @@ class Retriever:
         return cands
 
     def _pick(self, lists, k):
-        """Lấy lần lượt từ các danh sách xếp hạng (xoay vòng nếu có nhiều câu hỏi con),
-        bỏ đoạn trùng và giới hạn số đoạn mỗi bài. Đoạn có điểm chuẩn hoá >= bypass_score (gần bằng
-        hạng 1) không bị giới hạn: giới hạn để chừa chỗ cho bài khác, không để thay đoạn rất liên quan
+        """Lấy xoay vòng từ các danh sách, bỏ trùng, giới hạn số đoạn mỗi bài.
+        Đoạn có norm_score >= bypass_score (gần bằng hạng 1) không bị giới hạn, để không bị thay
         bằng đoạn yếu hơn hẳn của bài khác."""
         out, seen, per_article = [], set(), {}
         pos = [0] * len(lists)

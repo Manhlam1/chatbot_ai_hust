@@ -1,9 +1,5 @@
-"""Lượt cập nhật dữ liệu: crawl bài MỚI -> đọc file đính kèm mới -> cắt đoạn -> embed đoạn mới. Dùng chung cho:
-- update.py (chạy tay / Windows Task Scheduler / cron)
-- web server: lịch tự động hằng ngày (mặc định 12:00) và nút "Cập nhật ngay"
-
-Khoá file data/.update.lock đảm bảo không có 2 lượt chạy chồng nhau, kể cả giữa 2 tiến trình
-(vd. web server và Task Scheduler cùng kích hoạt lúc 12:00).
+"""Lượt cập nhật: crawl bài mới -> file đính kèm -> cắt đoạn -> embed. Dùng cho update.py và web server.
+File khoá data/.update.lock chặn 2 lượt chạy chồng nhau, kể cả giữa 2 tiến trình.
 """
 import collections
 import json
@@ -58,9 +54,8 @@ def _cleanup_logs():
 
 
 def run_update(force=False, log=None, categories=None, refetch=False):
-    """Chạy 1 lượt cập nhật. Trả về dict trạng thái (cũng được ghi vào data/last_update.json).
-    log: hàm nhận 1 dòng chữ (ngoài việc ghi file log).
-    refetch: tải lại mọi bài đã có theo URL (dùng 1 lần khi nâng cấp cách trích nội dung)."""
+    """Trả về dict trạng thái (cũng ghi vào data/last_update.json).
+    refetch: tải lại mọi bài đã có (khi đổi cách trích nội dung)."""
     from crawler.attachments import fetch_attachments
     from crawler.crawl import crawl, load_categories
     from rag import store
@@ -125,7 +120,7 @@ def run_update(force=False, log=None, categories=None, refetch=False):
 
 
 class UpdateManager:
-    """Chạy cập nhật trong luồng nền (cho web) và giữ log gần nhất để hiển thị."""
+    """Chạy cập nhật trong luồng nền cho web, giữ log gần nhất."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -190,8 +185,7 @@ def missed_slot(now, hhmm, last_finished):
 
 
 class DailyScheduler(threading.Thread):
-    """Lịch chạy mỗi ngày lúc UPDATE_TIME (mặc định 12:00) trong tiến trình web server.
-    Không phụ thuộc hệ điều hành (Windows / Linux / macOS)."""
+    """Chạy cập nhật mỗi ngày lúc UPDATE_TIME trong tiến trình web server."""
 
     def __init__(self, manager, at=None, catch_up=None):
         super().__init__(daemon=True, name="hust-scheduler")

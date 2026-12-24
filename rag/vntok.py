@@ -2,11 +2,10 @@
 
 - syllable: theo âm tiết ("giảng", "viên")
 - word: tách từ bằng pyvi ("giảng_viên", "nguyễn_đức_chiến")
-- word+syllable: cả hai -> khớp cụm từ chính xác hơn mà vẫn khớp được tên riêng lẻ ("chiến")
+- word+syllable: cả hai, vẫn khớp được tên riêng lẻ ("chiến")
 
-Mọi cách tách đều thêm token cho số có dấu phân cách: "69,44" / "69.44" -> "n69_44", "15/10/2026" ->
-"n15_10_2026". Nếu chỉ tách theo \\w+ thì "69,44" thành "69" và "44" - hai số quá phổ biến, nên không
-tìm được đúng hàng trong bảng điểm, bảng số liệu.
+Số có dấu phân cách được thêm token riêng ("69,44" -> "n69_44"), vì tách \\w+ thì thành "69", "44"
+quá phổ biến, không tìm được đúng hàng trong bảng số liệu.
 """
 import re
 
