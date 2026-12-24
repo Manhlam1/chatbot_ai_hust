@@ -1,6 +1,6 @@
 # Đánh giá chatbot RAG tin tức HUST
 
-Thư mục này chứa các script chấm chất lượng chatbot theo 3 tầng: truy xuất, sinh câu trả lời và từ chối. Mình chạy trên máy cá nhân có GPU NVIDIA GeForce RTX 4060 8 GB với Ollama `qwen2.5:7b`.
+Thư mục này chứa các script chấm chất lượng chatbot theo 3 tầng: truy xuất, sinh câu trả lời và từ chối. Nhóm chạy toàn bộ 7 cấu hình trên cùng một máy Windows gắn GPU NVIDIA GeForce RTX 4060 Laptop (8 GB VRAM) với Ollama `qwen2.5:7b` (`Qwen2.5-7B`).
 
 ## 1. Phương pháp đánh giá
 
@@ -39,7 +39,7 @@ Một câu trả lời sai có thể do tìm nhầm tài liệu (retrieval), do 
 
 ## 3. Quy trình chạy
 
-Cả 7 cấu hình (4 cấu hình tầng tìm kiếm + 3 cấu hình Qwen 2.5 7B) đều chạy trên cùng một máy Windows có RTX 4060 Laptop GPU (8 GB VRAM) để số liệu thời gian so sánh được với nhau.
+Cả 7 cấu hình (4 cấu hình tầng tìm kiếm + 3 cấu hình `Qwen2.5-7B`) đều chạy trên cùng một máy để thời gian phản hồi so sánh được trực tiếp với nhau.
 
 ### Bước 1 — Chuẩn bị dữ liệu và bộ câu hỏi
 1. Tạo `.env` từ `.env.example`, giữ mặc định Ollama (`LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:7b`) và điền thông tin OpenAI cho judge:
@@ -66,7 +66,7 @@ python eval/run_eval.py --retrieval-only --mode vector --tag retr_vector --resum
 python eval/run_eval.py --retrieval-only --mode hybrid --no-rerank --tag retr_hybrid_norerank --resume
 ```
 
-### Bước 3 — 3 cấu hình Qwen 2.5 7B qua Ollama
+### Bước 3 — 3 cấu hình Qwen2.5-7B qua Ollama
 Chạy `ollama pull qwen2.5:7b`, kiểm tra `ollama ps` báo `100% GPU` (nên tắt bớt ứng dụng chiếm VRAM), sau đó:
 ```powershell
 python eval/run_eval.py --provider ollama --mode hybrid --tag qwen_default --resume
@@ -88,5 +88,5 @@ Các lệnh sinh bộ test, chạy bot và chấm điểm đều có `--resume` 
 
 1. Giữ nguyên `data/hust.db` trong suốt quá trình so sánh 7 cấu hình (không chạy `update.py` giữa chừng) để mọi cấu hình dùng chung tập bài và `gold_article_ids`.
 2. Prompt sinh bộ test cấm các cụm "gần đây", "năm nay", "sắp tới" vì `SYSTEM_PROMPT` có gắn ngày hiện tại (`date.today()`), câu hỏi kiểu đó sẽ phụ thuộc ngày chạy.
-3. Dùng OpenAI (`gpt-6.1-terra`) chấm câu trả lời của `qwen2.5:7b` để tránh thiên vị khi để Qwen tự chấm Qwen.
-4. Với GPU 8 GB: trong `rag/index.py`, `e5-small` và `CrossEncoder` chạy trên CPU để dành VRAM cho Ollama (`qwen2.5:7b` chiếm khoảng 4,7–6,5 GB). Nếu vừa chạy vừa quay màn hình (OBS) thì có thể hạ `OLLAMA_NUM_CTX=4096` trong `.env` để vẫn giữ `100% GPU`.
+3. Dùng mô hình khác họ (`gpt-6.1-terra`) chấm câu trả lời của `Qwen2.5-7B`. Lưu ý cùng mô hình này cũng sinh bộ 130 câu hỏi và chưa có đối chiếu chấm thủ công, nên điểm chấm tự động là ước lượng ban đầu; ngoài ra `run_eval.py` đang cắt ngữ cảnh lưu cho judge ở mức 6.000 ký tự (`MAX_CONTEXT_CHARS`).
+4. Với GPU 8 GB: trong `rag/index.py`, `e5-small` và `CrossEncoder` chạy trên CPU để dành VRAM cho Ollama (`qwen2.5:7b` chiếm khoảng 4,7–6,5 GB). Nếu vừa chạy vừa quay màn hình (OBS) thì có thể hạ `OLLAMA_NUM_CTX=4096` trong `.env` để giữ trạng thái `100% GPU`.
