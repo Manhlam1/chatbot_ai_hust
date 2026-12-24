@@ -176,7 +176,7 @@ def main():
         except Exception as e:
             print(
                 f"[LỖI] Không gọi được LLM {rag.llm.name}: {e} "
-                "(Ollama đã chạy chưa? Chạy lại Bước 5 trong notebook)",
+                "(Ollama đã chạy chưa? Chạy `ollama serve` rồi chạy lại với `--resume`)",
                 file=sys.stderr,
                 flush=True,
             )
@@ -270,7 +270,7 @@ def main():
                 llm_name = "retriever" if args.retrieval_only else rag.llm.name
                 print(
                     f"[LỖI] Gặp {consec_err} lỗi liên tiếp khi gọi {llm_name} — dừng sớm "
-                    "(Ollama đã chạy chưa? Chạy lại Bước 5 trong notebook rồi chạy lại --resume).",
+                    "(Ollama đã chạy chưa? Chạy `ollama serve` rồi chạy lại với `--resume`).",
                     file=sys.stderr,
                     flush=True,
                 )

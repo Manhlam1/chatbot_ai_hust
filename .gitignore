@@ -14,6 +14,10 @@ __pycache__/
 data/
 logs/
 
+# Gói nộp Google Drive & kết quả thô từng lần chạy eval (giữ lại report.md / summary.json)
+submission_drive/
+eval/results/*/
+
 # IDE / hệ điều hành
 .vscode/
 .idea/

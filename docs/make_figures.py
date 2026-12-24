@@ -331,7 +331,7 @@ def make_fig4_retrieval_funnel():
         ax.text(cx, y + h * 0.27, sub, ha="center", va="center", color="#F1F5F9", fontsize=7.9)
 
     # Nhãn chú thích bên phải (có mũi tên ngắn nối vào tầng tương ứng)
-    ax.text(0.825, 0.635, "Chỉ ~0.22s/câu\n(nếu tắt Rerank)", fontsize=8.4, color=BLUE, fontweight="bold",
+    ax.text(0.825, 0.635, "Chỉ ~0.13s/câu\n(nếu tắt Rerank)", fontsize=8.4, color=BLUE, fontweight="bold",
             va="center", bbox=dict(boxstyle="round,pad=0.38", fc=BLUE_LIGHT, ec=BLUE, lw=0.9))
     _arrow(ax, 0.745, 0.635, 0.815, 0.635, color=BLUE, lw=1.2)
 
@@ -431,24 +431,23 @@ def make_fig6_retrieval_ablation():
     ax2.grid(axis="y", color=GRID, ls="--"); ax2.set_axisbelow(True)
     ax2.spines["top"].set_visible(False); ax2.spines["right"].set_visible(False)
 
-    # (c) Thời gian TB
-    lat = [3.46, 5.54, 0.22, 5.50]
+    # (c) Thời gian TB (đo đồng nhất trên cùng CPU máy RTX 4060)
+    lat = [2.40, 1.88, 0.13, 1.61]
     lcols = [NAVY_MID, SLATE, TEAL, SLATE_LIGHT]
     rb = ax3.bar(x, lat, width=0.52, color=lcols)
-    for i, b in enumerate(rb):
-        suf = "s*" if i == 0 else "s"
-        ax3.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.14, f"{b.get_height():.2f}{suf}",
+    for b in rb:
+        ax3.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.06, f"{b.get_height():.2f}s",
                  ha="center", va="bottom", fontsize=8.6, fontweight="bold")
-    ax3.text(2, 1.45, "Nhanh ~25×\n(cùng Colab)", ha="center", fontsize=7.8, fontweight="bold", color=TEAL,
+    ax3.text(2, 0.72, "Nhanh ~18×\n(cùng CPU)", ha="center", fontsize=7.8, fontweight="bold", color=TEAL,
              bbox=dict(boxstyle="round,pad=0.22", fc=TEAL_LIGHT, ec=TEAL, lw=0.7))
-    ax3.set_ylim(0, 6.7)
+    ax3.set_ylim(0, 2.95)
     ax3.set_ylabel("Giây / câu")
     ax3.set_xticks(x); ax3.set_xticklabels(names, fontsize=8.5)
     ax3.set_title("(c) Thời gian tìm kiếm TB (CPU)")
     ax3.grid(axis="y", color=GRID, ls="--"); ax3.set_axisbelow(True)
     ax3.spines["top"].set_visible(False); ax3.spines["right"].set_visible(False)
 
-    fig.text(0.5, 0.005, "*Lưu ý: retr_hybrid (3.46s) chạy trên CPU laptop; 3 cấu hình còn lại chạy trên CPU Colab (rag/index.py gán cứng device='cpu').",
+    fig.text(0.5, 0.005, "Ghi chú: Cả 4 cấu hình đo đồng nhất trên cùng máy Windows (NVIDIA RTX 4060 8 GB; tầng tìm kiếm chạy CPU để chừa trọn VRAM cho LLM).",
              ha="center", fontsize=8.0, style="italic", color=SLATE)
     fig.tight_layout(rect=[0, 0.03, 1, 0.93])
     save(fig, "fig6_retrieval_ablation.png")
@@ -457,25 +456,25 @@ def make_fig6_retrieval_ablation():
 # ------------------------------------------------------------------ 7. Ablation 3 cấu hình Qwen
 def make_fig7_qwen_ablation():
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.1), gridspec_kw={"width_ratios": [1.35, 1.0]})
-    fig.suptitle("Thí nghiệm 2: Ablation pipeline Qwen 2.5 7B (Ollama GPU T4 • chấm bằng gpt-6.1-terra)",
+    fig.suptitle("Thí nghiệm 2: Ablation pipeline Qwen 2.5 7B (Ollama RTX 4060 8 GB • chấm bằng gpt-6.1-terra)",
                  fontsize=13.5, fontweight="bold", y=0.98)
 
     # (a) 4 chỉ số tổng thể
-    cfgs = ["qwen_default\n(14.43s/câu)", "qwen_nodecompose\n(10.47s/câu)", "qwen_verify\n(18.18s/câu)"]
+    cfgs = ["qwen_default\n(6.72s/câu)", "qwen_nodecompose\n(4.33s/câu)", "qwen_verify\n(8.05s/câu)"]
     x = np.arange(len(cfgs))
     w = 0.19
     series = [
-        ("Accuracy (corr=2)", [76.9, 75.4, 74.6], RED),
-        ("Correctness (0–1)", [79.2, 78.5, 78.8], NAVY_MID),
-        ("Faithfulness (0–1)", [77.3, 78.8, 81.2], TEAL),
-        ("Refusal F1", [80.0, 75.0, 80.0], AMBER),
+        ("Accuracy (corr=2)", [75.4, 74.6, 73.8], RED),
+        ("Correctness (0–1)", [78.5, 77.7, 78.8], NAVY_MID),
+        ("Faithfulness (0–1)", [76.2, 79.2, 78.8], TEAL),
+        ("Refusal F1", [78.3, 75.0, 78.3], AMBER),
     ]
     for idx, (lbl, vals, col) in enumerate(series):
         bars = ax1.bar(x + (idx - 1.5) * w, vals, w, color=col, label=lbl)
         for b in bars:
             ax1.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.5, f"{b.get_height():.1f}",
                      ha="center", va="bottom", fontsize=7.6, fontweight="bold")
-    ax1.set_ylim(60, 90)
+    ax1.set_ylim(60, 88)
     ax1.set_ylabel("Điểm (%)")
     ax1.set_xticks(x); ax1.set_xticklabels(cfgs, fontsize=9.2)
     ax1.set_title("(a) So sánh 4 chỉ số tổng quan (N = 130)")
@@ -487,8 +486,8 @@ def make_fig7_qwen_ablation():
     cats = ["multi\nAccuracy", "multi\nRecall@5", "table\nAccuracy", "False Refusal\n(càng thấp càng tốt)"]
     y = np.arange(len(cats))
     h = 0.35
-    off_v = [20.0, 70.0, 57.1, 9.1]
-    on_v = [60.0, 100.0, 42.9, 6.4]
+    off_v = [10.0, 70.0, 57.1, 9.1]
+    on_v = [40.0, 100.0, 42.9, 7.3]
     b_off = ax2.barh(y - h / 2, off_v, h, color=SLATE_LIGHT, label="Tắt decompose")
     b_on = ax2.barh(y + h / 2, on_v, h, color=RED, label="Bật decompose (mặc định)")
     for b in b_off:
@@ -522,8 +521,8 @@ def make_fig8_hit_vs_accuracy():
         "unanswerable (n=20)\nTừ chối đúng (18/20)",
         "factoid (n=34)\nSự kiện / nhân vật",
     ]
-    hit5 = [100.0, 100.0, 90.0, 92.0, np.nan, 100.0]
-    acc = [42.9, 60.0, 70.0, 88.0, 90.0, 91.2]
+    hit5 = [100.0, 100.0, 95.0, 92.0, np.nan, 100.0]
+    acc = [42.9, 40.0, 70.0, 88.0, 90.0, 91.2]
 
     y = np.arange(len(groups))
     h = 0.36
@@ -553,19 +552,19 @@ def make_fig8_hit_vs_accuracy():
         else:
             ax.text(acc[i] + 1.2, bar_y, f"{acc[i]:.1f}%", va="center", fontsize=9.0, fontweight="bold", color=bar_col)
 
-    ax.axvline(76.9, color=RED, linestyle="--", linewidth=1.1, alpha=0.6)
-    ax.text(76.9, 5.52, "TB Accuracy = 76.9%", color=RED, fontsize=8.0, fontweight="bold", ha="center")
+    ax.axvline(75.4, color=RED, linestyle="--", linewidth=1.1, alpha=0.6)
+    ax.text(75.4, 5.52, "TB Accuracy = 75.4%", color=RED, fontsize=8.0, fontweight="bold", ha="center")
 
     ax.set_yticks(y); ax.set_yticklabels(groups, fontsize=9.3)
     ax.set_xlim(0, 111)
     ax.set_ylim(-0.6, 5.75)
     ax.set_xlabel("Tỉ lệ (%)")
-    ax.set_title("Khoảng cách giữa Tìm kiếm (Hit@5) và Trả lời (Accuracy) — cấu hình qwen_default", pad=16)
+    ax.set_title("Khoảng cách giữa Tìm kiếm (Hit@5) và Trả lời (Accuracy) — cấu hình qwen_default (RTX 4060)", pad=16)
     ax.legend(loc="upper center", bbox_to_anchor=(0.48, -0.12), ncol=3, fontsize=8.3, frameon=True)
     ax.grid(axis="x", color=GRID, ls="--"); ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
 
-    ax.text(0.5, -0.24, "Kết luận: Bộ tìm kiếm đạt 90–100% ở mọi nhóm; nút thắt chính nằm ở năng lực đọc bảng số liệu của Qwen 2.5 7B (hụt 57.1%).",
+    ax.text(0.5, -0.24, "Kết luận: Bộ tìm kiếm đạt 92–100% ở mọi nhóm; nút thắt chính nằm ở năng lực đọc bảng và tổng hợp nhiều ý của Qwen 2.5 7B.",
             transform=ax.transAxes, ha="center", fontsize=8.6, style="italic", color=SLATE)
     fig.tight_layout()
     save(fig, "fig8_hit_vs_accuracy.png")

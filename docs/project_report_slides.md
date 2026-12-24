@@ -63,7 +63,7 @@ flowchart TB
 | **Reranker** | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Chấm điểm lại trực tiếp cặp `(câu hỏi, đoạn văn)` trên top 15 ứng viên |
 | **LLM sinh câu trả lời** | **Ollama (`qwen2.5:7b`)** hoặc API OpenAI-compatible | Trả lời tiếng Việt có trích dẫn `[n]` (`num_ctx = 8192`, `temperature = 0.1`) |
 | **Web App** | **FastAPI**, `uvicorn`, **SSE**, HTML/CSS/JS thuần | Giao diện chat streaming 3 tab + lịch tự cập nhật |
-| **Đánh giá (Eval)** | Module `eval/` (Python) + **OpenAI `gpt-6.1-terra`** | Sinh bộ test 130 câu, chấm tự động + LLM-as-a-Judge, chạy Qwen trên Google Colab T4 |
+| **Đánh giá (Eval)** | Module `eval/` (Python) + **OpenAI `gpt-6.1-terra`** | Sinh bộ test 130 câu, chấm tự động + LLM-as-a-Judge, chạy Qwen 2.5 7B cục bộ trên **RTX 4060 8 GB** |
 
 ### 2.3. Cấu trúc mã nguồn
 
@@ -82,8 +82,7 @@ chatbot_ai_hust/
     ├── judge.py           # Chấm chỉ số tự động + LLM-as-a-Judge
     ├── metrics.py         # Các hàm đo thuần Python (Hit@k, MRR, Recall@k, F1, Refusal...)
     ├── report.py          # Tổng hợp report.md + summary.json + 10 lỗi tiêu biểu
-    ├── test_metrics.py    # 7 bộ unit test kiểm thử metrics.py
-    └── colab_eval.ipynb   # Notebook chạy Qwen 2.5 7B trên Colab GPU T4 + Google Drive
+    └── test_metrics.py    # 7 bộ unit test kiểm thử metrics.py
 ```
 
 ---
@@ -173,10 +172,10 @@ chatbot_ai_hust/
 
 ## 6. Thiết kế đánh giá hệ thống (Evaluation)
 
-### 6.1. Hạ tầng & Công cụ thực hiện (chia việc 2 máy)
-Do máy cá nhân không đủ VRAM chạy Qwen 2.5 7B (~5–6 GB), đồng thời tránh crawl `hust.edu.vn` từ IP nước ngoài của Colab (dễ chậm/bị chặn), quy trình chia thành 2 máy:
-- **Laptop cá nhân (CPU):** chạy `python update.py` đóng băng snapshot `data/hust.db`, sinh bộ test qua OpenAI API, chạy đo kiểm `retr_hybrid`, chạy unit test `eval/test_metrics.py` (**7/7 PASS**).
-- **Google Colab (GPU Tesla T4 15 GB + Google Drive):** cài Ollama & chạy **Qwen 2.5 7B** (**\$0**); lưu kết quả trực tiếp vào Google Drive sau từng câu (hỗ trợ `--resume` tự dọn dòng lỗi và chạy tiếp nếu ngắt phiên); đặt `HF_HOME=/content/hf_cache` trên SSD cục bộ của Colab (tránh lỗi `SafetensorError` khi đặt cache trên Google Drive FUSE).
+### 6.1. Hạ tầng & Công cụ thực hiện (đồng nhất trên máy RTX 4060 8 GB)
+Toàn bộ thực nghiệm (cả 4 cấu hình tầng tìm kiếm lẫn 3 cấu hình đường ống Qwen 2.5 7B) được chạy trên cùng một máy tính Windows cài **NVIDIA GeForce RTX 4060 Laptop GPU (8 GB VRAM, CUDA 13.2)** để đảm bảo tốc độ đo đạc đồng nhất và sát với môi trường chạy demo thực tế:
+- **Thu thập & tiền xử lý:** chạy `python update.py` đóng băng snapshot `data/hust.db` (407 bài / 3.215 đoạn), chạy unit test `eval/test_metrics.py` (**7/7 PASS**).
+- **Chạy LLM cục bộ qua Ollama (`qwen2.5:7b`, Q4\_K\_M):** nạp **100% lên GPU RTX 4060** (~4,7–6,5 GB VRAM tuỳ `OLLAMA_NUM_CTX`), còn `e5-small` và `CrossEncoder` chạy trên CPU để không tranh VRAM 8 GB với Ollama. Mọi lệnh hỗ trợ `--resume` lưu ngay từng câu.
 - **Giám khảo độc lập (LLM-as-a-Judge):** dùng **OpenAI `gpt-6.1-terra`** (khác họ và mạnh hơn Qwen 2.5 7B để **giảm thiên vị tự chấm**).
 
 ### 6.2. Cách xây dựng bộ test chuẩn 130 câu (`eval/gen_testset.py`)
@@ -211,76 +210,73 @@ Sinh từ snapshot cố định `data/hust.db` (407 bài / 3.215 đoạn), cố 
 
 ---
 
-## 7. Kết quả thực nghiệm chi tiết (7 cấu hình — 130/130 câu, 0 lỗi)
+## 7. Kết quả thực nghiệm chi tiết (7 cấu hình trên RTX 4060 8 GB — 130/130 câu, 0 lỗi)
 
 ### 7.1. Bảng tổng quan toàn bộ 7 cấu hình
 
 | Lần chạy (`tag`) | LLM | Chế độ | Hợp lệ/Lỗi | Accuracy (`corr=2`) | Correctness | Faithfulness | Hit@5 | MRR | Token F1 | Num Recall | Refusal F1 | False Refusal | Thời gian TB |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`qwen_default`** | `ollama:qwen2.5:7b` | hybrid + rerank + decompose | 130/0 | **76.9%** *(100/130)* | **79.2%** | 77.3% | 96.4% | 0.896 | 0.519 | 76.4% | **80.0%** | **6.4%** | 14.43s |
-| **`qwen_nodecompose`** | `ollama:qwen2.5:7b` | hybrid + rerank *(tắt decompose)* | 130/0 | 75.4% *(98/130)* | 78.5% | 78.8% | **97.3%** | **0.916** | 0.511 | **78.2%** | 75.0% | 9.1% | **10.47s** |
-| **`qwen_verify`** | `ollama:qwen2.5:7b` | hybrid + rerank + decompose + verify | 130/0 | 74.6% *(97/130)* | 78.8% | **81.2%** | **97.3%** | 0.905 | **0.525** | 77.8% | **80.0%** | **6.4%** | 18.18s |
-| **`retr_bm25`** | retrieval-only | bm25 + rerank | 130/0 | — | — | — | **98.2%** | 0.908 | — | — | — | — | 5.54s |
-| **`retr_hybrid`** | retrieval-only | hybrid + rerank | 130/0 | — | — | — | 97.3% | **0.916** | — | — | — | — | 3.46s* |
-| **`retr_hybrid_norerank`** | retrieval-only | hybrid *(tắt rerank)* | 130/0 | — | — | — | 97.3% | 0.911 | — | — | — | — | **0.22s** |
-| **`retr_vector`** | retrieval-only | vector + rerank | 130/0 | — | — | — | 92.7% | 0.852 | — | — | — | — | 5.50s |
-
-*\*`retr_hybrid` (3.46s) chạy trên CPU laptop cá nhân; các lần `retr_*` còn lại chạy trên CPU của Colab.*
+| **`qwen_default`** | `ollama:qwen2.5:7b` | hybrid + rerank + decompose | 130/0 | **75.4%** *(98/130)* | **78.5%** | 76.2% | **97.3%** | 0.905 | **0.523** | 75.0% | **78.3%** | **7.3%** | 6.72s |
+| **`qwen_nodecompose`** | `ollama:qwen2.5:7b` | hybrid + rerank *(tắt decompose)* | 130/0 | 74.6% *(97/130)* | 77.7% | **79.2%** | **97.3%** | **0.916** | 0.510 | **78.4%** | 75.0% | 9.1% | **4.33s** |
+| **`qwen_verify`** | `ollama:qwen2.5:7b` | hybrid + rerank + decompose + verify | 130/0 | 73.8% *(96/130)* | **78.8%** | 78.8% | **97.3%** | 0.905 | 0.519 | 77.8% | **78.3%** | **7.3%** | 8.05s |
+| **`retr_bm25`** | retrieval-only | bm25 + rerank | 130/0 | — | — | — | **98.2%** | 0.908 | — | — | — | — | 1.88s |
+| **`retr_hybrid`** | retrieval-only | hybrid + rerank | 130/0 | — | — | — | 97.3% | **0.916** | — | — | — | — | 2.40s |
+| **`retr_hybrid_norerank`** | retrieval-only | hybrid *(tắt rerank)* | 130/0 | — | — | — | 97.3% | 0.911 | — | — | — | — | **0.13s** |
+| **`retr_vector`** | retrieval-only | vector + rerank | 130/0 | — | — | — | 92.7% | 0.852 | — | — | — | — | 1.61s |
 
 ### 7.2. Thí nghiệm 1 — Ablation tầng Tìm kiếm (4 cấu hình `retr_*`)
 
 | Cấu hình | Hit@5 | MRR | Hit@1 (`factoid`) | Hit@1 (`table`) | Hit@1 (`attachment`) | Recall@5 (`multi`) | Thời gian TB |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **`retr_hybrid`** | 97.3% | **0.916** | **97.1%** | **85.7%** | **85.0%** | 70.0% | 3.46s* |
-| **`retr_bm25`** | **98.2%** | 0.908 | 94.1% | 81.0% | 80.0% | 60.0% | 5.54s |
-| **`retr_hybrid_norerank`** | 97.3% | 0.911 | **97.1%** | 71.4% | **85.0%** | **85.0%** | **0.22s** |
-| **`retr_vector`** | 92.7% | 0.852 | 85.3% | 81.0% | 80.0% | 55.0% | 5.50s |
+| **`retr_hybrid`** | 97.3% | **0.916** | **97.1%** | **85.7%** | **85.0%** | 70.0% | 2.40s |
+| **`retr_bm25`** | **98.2%** | 0.908 | 94.1% | 81.0% | 80.0% | 60.0% | 1.88s |
+| **`retr_hybrid_norerank`** | 97.3% | 0.911 | **97.1%** | 71.4% | **85.0%** | **85.0%** | **0.13s** |
+| **`retr_vector`** | 92.7% | 0.852 | 85.3% | 81.0% | 80.0% | 55.0% | 1.61s |
 
 **Phát hiện chính:**
 - **Vector thuần yếu nhất (`92.7%` Hit@5, `0.852` MRR):** vì tin tức HUST nhiều tên riêng, mã ngành (`IT-E7`, `IT-E10`), tên chương trình (`HUST-NATV`, `ITEC 2025-26`), tên file PDF — BM25 (`pyvi` `word+syllable` + `number_tokens`) bắt từ khoá chính xác vượt trội.
 - **Hybrid + Rerank cân bằng tốt nhất (`MRR = 0.916` cao nhất):** `retr_bm25` chỉ hơn đúng **1 câu** ở Hit@5 (`108/110` vs `107/110`), nhưng `retr_hybrid` xếp bài đúng lên vị trí #1 tốt hơn trên `factoid`, `table`, `attachment` và vượt trội ở `multi` (`70%` vs `60%`).
-- **Tác dụng & chi phí của Reranker:** bật Rerank giúp **Hit@1 của `table` tăng vọt +14.3%** (`71.4% → 85.7%`, MRR `0.819 → 0.905`), nhưng làm thời gian tìm kiếm tăng **~25 lần** trên CPU (`0.22s → ~5.5s`).
+- **Tác dụng & chi phí của Reranker:** bật Rerank giúp **Hit@1 của `table` tăng +14.3%** (`71.4% → 85.7%`, MRR `0.819 → 0.905`), nhưng làm thời gian tìm kiếm tăng **~18 lần** trên CPU (`0.13s → 2.40s`).
 
 ### 7.3. Thí nghiệm 2 — Ablation pipeline LLM & Chi tiết theo 6 loại câu hỏi
 
 | Loại câu hỏi (`qtype`) | N | `qwen_default` Acc (Hit@5 / Rec@5) | `qwen_nodecompose` Acc (Hit@5 / Rec@5) | `qwen_verify` Acc (Faith) |
 |---|---:|---:|---:|---:|
-| `factoid` | 34 | **91.2%** (100% / 100%) | 88.2% (100% / 100%) | 88.2% (**92.6%**) |
-| `unanswerable` | 20 | **90.0%** (—) | **90.0%** (—) | **90.0%** (**95.0%**) |
-| `number` | 25 | **88.0%** (92% / 92%) | **88.0%** (92% / 92%) | **88.0%** (80.0%) |
-| `attachment` | 20 | **70.0%** (90% / 90%) | **70.0%** (100% / 100%) | **70.0%** (85.0%) |
-| `multi` | 10 | **60.0%** (100% / **100%**) | 20.0% (100% / 70%) | 40.0% (60.0%) |
-| `table` | 21 | 42.9% (100% / 100%) | **57.1%** (95.2% / 95.2%) | 42.9% (**57.1%**) |
+| `factoid` | 34 | **91.2%** (100% / 100%) | **91.2%** (100% / 100%) | 88.2% (**89.7%**) |
+| `unanswerable` | 20 | **90.0%** (—) | **90.0%** (—) | **90.0%** (**92.5%**) |
+| `number` | 25 | **88.0%** (92% / 92%) | **88.0%** (92% / 92%) | **88.0%** (84.0%) |
+| `attachment` | 20 | **70.0%** (95% / 95%) | 65.0% (100% / 100%) | 65.0% (**75.0%**) |
+| `multi` | 10 | **40.0%** (100% / **100%**) | 10.0% (100% / 70%) | **40.0%** (50.0%) |
+| `table` | 21 | 42.9% (100% / 100%) | **57.1%** (95.2% / 95.2%) | 42.9% (**59.5%**) |
 
-- **Phân bố điểm `2 / 1 / 0`:** `qwen_default`: **100 / 6 / 24** · `qwen_nodecompose`: **98 / 8 / 24** · `qwen_verify`: **97 / 11 / 22**.
-- **Thống kê từ chối:** `qwen_default` và `qwen_verify` cùng đạt **TP=18, FP=7, FN=2, TN=103** (`Refusal F1 = 80.0%`); `qwen_nodecompose` là **TP=18, FP=10, FN=2, TN=100** (`Refusal F1 = 75.0%`).
+- **Thống kê từ chối:** `qwen_default` và `qwen_verify` cùng đạt **TP=18, FP=8, FN=2, TN=102** (`Refusal F1 = 78.3%`); `qwen_nodecompose` là **TP=18, FP=10, FN=2, TN=100** (`Refusal F1 = 75.0%`).
 
 **Phát hiện chính:**
-- **`QUERY_DECOMPOSE` cực kỳ hiệu quả trên câu nhiều ý (`multi`):** kéo `Recall@5` từ **70% → 100%**, tăng `Accuracy` **gấp 3 lần (20% → 60%)**, giảm từ chối nhầm (**9.1% → 6.4%**). *Đánh đổi:* chậm hơn ~4s/câu và làm tụt nhóm `table` (**57.1% → 42.9%**) do tách nhầm câu bảng có chữ `"và"` trong tên đơn vị.
-- **`VERIFY_ANSWER` không nên bật cho Qwen 7B:** chậm thêm ~3.8s/câu (lên **18.18s**), tăng nhẹ Faithfulness (**77.3% → 81.2%**) nhưng **Accuracy giảm (76.9% → 74.6%)** do model 7B đôi lúc tự sửa đúng thành sai → **xác nhận thực nghiệm** quyết định tắt mặc định trong `config.py`.
+- **`QUERY_DECOMPOSE` hiệu quả rõ rệt trên câu nhiều ý (`multi`):** kéo `Recall@5` từ **70% → 100%**, tăng `Accuracy` **gấp 4 lần (10% → 40%)** và `Correctness` từ **25% → 60%**, giảm từ chối nhầm (**9.1% → 7.3%**). *Đánh đổi:* chậm thêm ~2.4s/câu (`4.33s → 6.72s`) và làm tụt nhóm `table` (**57.1% → 42.9%**) do tách nhầm câu bảng có chữ `"và"` trong tên đơn vị.
+- **`VERIFY_ANSWER` không nên bật cho Qwen 7B:** chậm thêm 1.33s/câu (lên **8.05s**), tăng nhẹ Faithfulness (**76.2% → 78.8%**) nhưng **Accuracy giảm (75.4% → 73.8%)** do model 7B đôi lúc tự sửa đúng thành sai → **xác nhận thực nghiệm** quyết định tắt mặc định trong `config.py`.
 
 ---
 
 ## 8. Đánh giá thẳng thắn: Hệ thống có đủ tốt không? Nhanh hay chậm?
 
 ### 8.1. Hệ thống phản hồi có đủ tốt không?
-- **Đủ tốt cho mục đích học tập & hỏi đáp tin tức thông thường:** `factoid` (**91.2%**), `number` (**88.0%**), từ chối bịa **90.0%** (18/20 câu, ngay cả khi có 15 câu bẫy `near_miss` khó), trích dẫn `[n]` trỏ đúng nguồn cao (**75%–97%** tuỳ nhóm).
-- **Chưa đủ tin cậy cho tra cứu bảng số liệu quan trọng:** `table` chỉ đạt **42.9%** (`qwen_default`) / **57.1%** (`qwen_nodecompose`) dù tìm đúng bài **95–100%**. **Nút thắt nằm ở năng lực đọc hiểu của LLM 7B (~20% khoảng cách so với Hit@5 97.3%)**, không phải tầng tìm kiếm.
+- **Đủ tốt cho mục đích học tập & hỏi đáp tin tức thông thường:** `factoid` (**91.2%**), `number` (**88.0%**), từ chối bịa **90.0%** (18/20 câu, ngay cả khi có 15 câu bẫy `near_miss` khó), trích dẫn `[n]` trỏ đúng nguồn cao (**75%–94%** tuỳ nhóm).
+- **Chưa đủ tin cậy cho tra cứu bảng số liệu quan trọng:** `table` chỉ đạt **42.9%** (`qwen_default`) / **57.1%** (`qwen_nodecompose`) dù tìm đúng bài **95–100%**. **Nút thắt nằm ở năng lực đọc hiểu bảng và tổng hợp nhiều ý của LLM 7B (~22% khoảng cách so với Hit@5 97.3%)**, không phải tầng tìm kiếm.
 
 ### 8.2. Hệ thống trả lời nhanh hay chậm?
-- **Tìm kiếm không Rerank:** **0.22s/câu** → rất nhanh (gần như tức thì).
-- **Tìm kiếm có Rerank:** **3.46s** (CPU laptop) / **~5.5s** (CPU Colab) → **lưu ý kỹ thuật quan trọng:** trong `rag/index.py` (dòng 35 & 43), cả model embedding lẫn Cross-Encoder reranker đều đang gán cứng `device="cpu"` nên chưa tận dụng GPU T4.
-- **Trọn luồng có Qwen 2.5 7B (Ollama trên GPU T4):**
-  - `qwen_nodecompose`: **10.47s/câu** (chấp nhận được nhờ streaming SSE hiện chữ dần).
-  - `qwen_default`: **14.43s/câu** (hơi chậm do gọi Qwen tách câu + rerank chạy CPU).
-  - `qwen_verify`: **18.18s/câu** (chậm, không tương xứng với chất lượng).
-- *(Lưu ý trên laptop CPU không có GPU, chạy Qwen 2.5 7B sẽ chậm hơn nhiều — nên người dùng máy yếu được khuyến nghị dùng chế độ API.)*
+- **Tìm kiếm không Rerank:** **0.13s/câu** (median 0.04s) → gần như tức thì.
+- **Tìm kiếm có Rerank:** **1.61–2.40s/câu** trên CPU. Trong `rag/index.py` (dòng 35 & 43), cả embedding lẫn Cross-Encoder đang chạy `device="cpu"` — đây là lựa chọn có chủ đích trên GPU 8 GB như RTX 4060 để chừa trọn 8 GB VRAM cho Qwen 2.5 7B (`100% GPU`, ~5,0 GB VRAM ở ngữ cảnh 4096 khi chạy cùng OBS và ~6,2 GB ở ngữ cảnh 8192).
+- **Trọn luồng có Qwen 2.5 7B (Ollama trên RTX 4060 8 GB):**
+  - `qwen_nodecompose`: **4.33s/câu** (median 4.00s) → rất mượt khi sử dụng thực tế.
+  - `qwen_default`: **6.72s/câu** (median 5.38s) → phản hồi tốt nhờ SSE streaming hiện chữ dần.
+  - `qwen_verify`: **8.05s/câu** (median 7.15s) → chậm hơn mà Accuracy lại giảm.
+- *(Trên laptop không có GPU rời, người dùng có thể đổi ngay sang chế độ API tương thích OpenAI trên giao diện Web.)*
 
 ### 8.3. Phân tích lỗi tiêu biểu (Error Analysis)
 1. **Đọc bảng số liệu / nhầm đợt tương tự (`q_002` — `table`):** hỏi đợt tuyển dụng năm 2023 theo *Đề án Tạo nguồn giảng viên* (đáp án: Toán Cơ bản 1, Toán ứng dụng 1), bot lấy nhầm bảng *Đợt 3 năm 2023* và ghi sai số lượng.
-2. **Nhầm năm/phiên bản cùng chủ đề (`q_069`, `q_089`, `q_076`):** nhầm điểm chuẩn 2024 với 2023/2026; nhầm chương trình HUST–NATV `2024–2025` (N5–N4) với `2024–2026` (N3); nhầm diện tích Cơ sở 2 Hưng Yên cũ (`68,21 ha`) với bài công bố mới ngày 30/9/2026 (`70 ha`, `14.000 tỷ`).
-3. **Suy diễn / bịa trên câu bẫy `near_miss` (`u_009` — `unanswerable`):** hỏi mỗi tham luận tại hội thảo tiếng Hàn trình bày bao nhiêu phút; tài liệu chỉ có lịch `8:45–9:15` (30p) và `9:15–9:30` (15p hỏi đáp) — bot nhầm giờ hỏi đáp thành tham luận 2 và bịa *"mỗi tham luận 30–45 phút"*.
-4. **Bước `verify` tự sửa đúng thành sai (`m_007` — `multi`):** ở `qwen_default` trả lời đúng Nguyễn Đức Duy trúng tuyển PhD tại *Đại học UNC Charlotte*, sang `qwen_verify` bị sửa sai thành *University of Florida*.
+2. **Nhầm năm/phiên bản cùng chủ đề (`q_069`, `q_089`, `q_076`):** nhầm điểm chuẩn 2024 với 2026 (`29,54`); nhầm chương trình HUST–NATV `2024–2025` (N5–N4) với `2024–2026` (N3); nhầm diện tích Cơ sở 2 Hưng Yên cũ (`68,21 ha`, `1.205 tỷ`) với bài công bố mới ngày 30/9/2026 (`70 ha`, `14.000 tỷ`).
+3. **Suy diễn / bịa trên câu bẫy `near_miss` (`u_009` — `unanswerable`):** hỏi mỗi tham luận tại hội thảo tiếng Hàn trình bày bao nhiêu phút; tài liệu chỉ có lịch `8:45–9:15` và phiên toàn thể `9:45–11:30` — bot tính nhầm `8:45–9:15` thành 15 phút và gán cả phiên 1 giờ 45 phút cho một tham luận.
+4. **Bước `verify` tự sửa đúng thành sai (`m_007` — `multi`):** ở `qwen_default` trả lời đúng Nguyễn Đức Duy trúng tuyển PhD tại *Đại học UNC Charlotte*, sang `qwen_verify` bị tự sửa sai thành *University of Florida*.
 5. **Từ chối nhầm / bỏ sót do chunking (`q_014`, `q_035`, `q_047`):** tìm đúng bài (`Hit@5 = 1`) nhưng chi tiết nằm ở đoạn khác của PDF dài hoặc bị rớt khỏi top 5 (vd. thiếu gói *HustCare từ 300 triệu đồng/năm*).
 
 ---
@@ -288,16 +284,16 @@ Sinh từ snapshot cố định `data/hust.db` (407 bài / 3.215 đoạn), cố 
 ## 9. Hạn chế & Hướng phát triển
 
 ### 9.1. Hạn chế (nêu trung thực trong báo cáo)
-- **Về hệ thống:** (1) Đọc bảng bằng Qwen 7B còn yếu (42.9%); (2) cổng lọc `looks_multi_part` quá thô (`" và " in q`) hay tách nhầm tên đơn vị; (3) embedding/reranker gán cứng `device="cpu"`; (4) không đọc được **52 file PDF scan dạng ảnh** (`no_text`) vì chưa tích hợp OCR; (5) dễ nhầm các bài cùng chủ đề khác năm/đợt.
-- **Về quy trình Eval:** (1) `MAX_CONTEXT_CHARS = 6000` trong `run_eval.py` cắt bớt phần cuối ngữ cảnh gửi cho judge nên một số câu `corr=2` bị chấm `faith=0` — **Faithfulness thực tế cao hơn mức 77–81% trong bảng**; (2) 10 câu `multi` ghép 2 bài ngẫu nhiên nên hơi gượng về ngữ cảnh tự nhiên; (3) bộ test sinh tự động (dù đã phân tầng và thiết kế `near_miss`) vẫn cần thêm câu hỏi thực tế từ sinh viên.
+- **Về hệ thống:** (1) Đọc bảng bằng Qwen 7B còn yếu (42.9%); (2) cổng lọc `looks_multi_part` quá thô (`" và " in q`) hay tách nhầm tên đơn vị; (3) chưa tích hợp OCR cho **52 file PDF scan dạng ảnh** (`no_text`); (4) dễ nhầm các bài cùng chủ đề khác năm/đợt.
+- **Về quy trình Eval:** (1) `MAX_CONTEXT_CHARS = 6000` trong `run_eval.py` cắt bớt phần cuối ngữ cảnh gửi cho judge nên một số câu `corr=2` bị chấm `faith=0` — **Faithfulness thực tế cao hơn mức 76–79% trong bảng**; (2) 10 câu `multi` ghép 2 bài ngẫu nhiên nên hơi gượng về ngữ cảnh tự nhiên; (3) bộ test sinh tự động vẫn cần bổ sung câu hỏi thực tế từ sinh viên.
 
 ### 9.2. Hướng phát triển (có cơ sở từ số liệu thực nghiệm)
-1. **Tăng tốc ngay ~10x cho Reranker:** đổi `device="cpu"` sang tự nhận `"cuda"` nếu có GPU trong `rag/index.py` (giảm thời gian tìm kiếm từ ~5.5s xuống `< 0.5s`); hoặc tắt Rerank trên máy CPU yếu cần phản hồi nhanh (`0.22s`, vẫn giữ `97.3%` Hit@5).
+1. **Tự nhận GPU cho Reranker khi VRAM rộng ($\ge 12$ GB):** đổi `device="cpu"` sang cấu hình linh hoạt (tự dùng CUDA trên GPU lớn để giảm tìm kiếm xuống `< 0.5s`, vẫn giữ CPU mặc định cho GPU 8 GB như RTX 4060 để không tranh VRAM với Qwen 7B; hoặc tắt Rerank trên máy yếu để đạt `0.13s`, giữ nguyên `97.3%` Hit@5).
 2. **Tinh chỉnh tách câu hỏi:** lọc `"và"` nằm trong tên đơn vị quen thuộc của HUST và siết `DECOMPOSE_PROMPT` chỉ tách khi hỏi 2 sự kiện/đối tượng ở 2 bài khác nhau (lấy lại **+14%** nhóm `table`).
 3. **Kiến trúc định tuyến thông minh (Smart Routing — Hybrid Local + Cloud):**
    - *Tách câu hỏi:* dùng API nhẹ (`gpt-4.1-mini` / `gpt-5.4-nano`, ~150 token/câu, rất rẻ và nhanh).
-   - *Câu `factoid`/`number`/`unanswerable`:* giữ **Qwen 2.5 7B local (\$0)** vì đã đạt **88–91%**.
-   - *Câu có ngữ cảnh chứa bảng dài (`kind == 'table'`):* định tuyến sang API mạnh hơn để đẩy Accuracy vượt xa mốc **76.9%** với chi phí tối thiểu.
+   - *Câu `factoid`/`number`/`unanswerable`:* giữ **Qwen 2.5 7B local (\$0)** trên RTX 4060 vì đã đạt **88–91%** với độ trễ chỉ ~4–6s.
+   - *Câu có ngữ cảnh chứa bảng dài (`kind == 'table'`):* định tuyến sang API mạnh hơn để đẩy Accuracy vượt xa mốc **75.4%** với chi phí tối thiểu.
 4. **Cải thiện xử lý dữ liệu:** thêm OCR cho PDF scan, thử tăng kích thước chunk bảng / gom nhóm các chunk thuộc cùng 1 bảng, lọc mềm theo năm trích xuất từ câu hỏi.
 
 ---
@@ -308,21 +304,21 @@ Sinh từ snapshot cố định `data/hust.db` (407 bài / 3.215 đoạn), cố 
 
 | # | Tiêu đề slide | Nội dung trọng tâm | Gợi ý hình ảnh / biểu đồ |
 |---:|---|---|---|
-| 1 | **Trang bìa** | Tên đề tài: *HUST News RAG — Chatbot hỏi đáp tin tức ĐHBK Hà Nội*; tên nhóm, GVHD, ngày báo cáo | Logo HUST + ảnh chụp UI chat |
+| 1 | **Trang bìa** | Tên đề tài: *HUST News RAG — Chatbot hỏi đáp tin tức ĐHBK Hà Nội*; tên 4 thành viên, GVHD, ngày báo cáo | Logo HUST + ảnh chụp UI chat |
 | 2 | **Bài toán & Mục tiêu** | Khó khăn tìm tin/PDF/bảng trên `hust.edu.vn`; 3 hạn chế LLM gốc; 5 mục tiêu hệ thống | 3 icon (cập nhật, chống bịa, trích nguồn) |
-| 3 | **Kiến trúc tổng thể** | Sơ đồ 2 luồng Offline Ingest & Online Query + bảng Tech Stack gọn | Sơ đồ Mermaid ở mục 2.1 |
-| 4 | **Thu thập & Dữ liệu thực tế** | Crawl 15 chuyên mục (khử trùng ID, delay 1–2s), đọc PDF/DOCX trong RAM; snapshot **407 bài / 451 file / 3.215 đoạn / 31.3 MB** | Biểu đồ tròn 3 loại chunk (`table` 42.6%, `text` 34.6%, `att` 22.8%) |
-| 5 | **Tiền xử lý: Bảng, Chunking & Tiếng Việt** | Bảng -> Markdown + lặp caption/header (250 từ); `embed_text` gắn tiêu đề/ngày; `pyvi` `word+syllable` + `number_tokens` (`69,44 → n69_44`); 1 file SQLite WAL | Ví dụ 1 bảng trước/sau khi cắt |
-| 6 | **Tìm kiếm 2 tầng (Retrieval)** | Tầng 1: `0.6×Vector + 0.4×BM25` → Top 15; Tầng 2: `0.7×Rerank + 0.3×Hybrid` + Recency → Top 5 (≤ 2 đoạn/bài) | Sơ đồ phễu `3.215 → 100+100 → 15 → 5` |
+| 3 | **Kiến trúc tổng thể** | Sơ đồ 2 luồng Offline Ingest & Online Query + bảng Tech Stack gọn | `fig1_architecture.png` |
+| 4 | **Thu thập & Dữ liệu thực tế** | Crawl 15 chuyên mục (khử trùng ID, delay 1–2s), đọc PDF/DOCX trong RAM; snapshot **407 bài / 451 file / 3.215 đoạn / 31.3 MB** | `fig2_data_corpus.png` |
+| 5 | **Tiền xử lý: Bảng, Chunking & Tiếng Việt** | Bảng -> Markdown + lặp caption/header (250 từ); `embed_text` gắn tiêu đề/ngày; `pyvi` `word+syllable` + `number_tokens` (`69,44 → n69_44`); 1 file SQLite WAL | `fig3_table_transform.png` |
+| 6 | **Tìm kiếm 2 tầng (Retrieval)** | Tầng 1: `0.6×Vector + 0.4×BM25` → Top 15; Tầng 2: `0.7×Rerank + 0.3×Hybrid` + Recency → Top 5 (≤ 2 đoạn/bài) | `fig4_retrieval_funnel.png` |
 | 7 | **Tách câu hỏi & Sinh câu trả lời** | `condense` (3 lượt), `decompose` (≤ 3 câu con), `linearize_tables`, `SYSTEM_PROMPT` 7 quy tắc, `verify` (tắt), tự gắn link `[n]` | Minh hoạ 1 bảng Markdown → dạng `Cột: giá trị` |
-| 8 | **Giao diện Web & Demo** | FastAPI + SSE streaming, 3 tab (Hỏi đáp, Bài viết, Hệ thống), đổi Ollama/API, tự cập nhật 12:00 | Ảnh chụp giao diện / demo live |
-| 9 | **Thiết kế Eval & Bộ test 130 câu** | Vì sao chia Laptop + Colab T4; bộ test 130 câu phân tầng 6 nhóm; nhấn mạnh **15 câu `near_miss`** | Biểu đồ cột số câu 6 nhóm |
+| 8 | **Giao diện Web & Demo RTX 4060** | FastAPI + SSE streaming, 3 tab (Hỏi đáp, Bài viết, Hệ thống), chạy `100% GPU` trên RTX 4060 8 GB, tự cập nhật 12:00 | `ui_chat_answer.png`, `ui_system.png`, `rtx4060_gpu_proof.png` |
+| 9 | **Thiết kế Eval & Bộ test 130 câu** | Chạy toàn bộ 7 cấu hình trên RTX 4060 8 GB; bộ test 130 câu phân tầng 6 nhóm; **15 câu `near_miss`** | `fig5_testset_dist.png` |
 | 10 | **Phương pháp chấm điểm 3 tầng** | Retrieval · Generation · Refusal; kết hợp công thức tự động + **LLM-as-a-Judge (`gpt-6.1-terra`)** khác họ Qwen | Sơ đồ 3 tầng chỉ số |
-| 11 | **Kết quả 1: Ablation tầng Tìm kiếm** | Bảng 4 cấu hình `retr_*`: Vector 92.7% yếu nhất; Hybrid MRR cao nhất **0.916**; Rerank tăng `table` Hit@1 **+14.3%** nhưng chậm hơn ~25x | Biểu đồ cột Hit@5 / MRR + thời gian |
-| 12 | **Kết quả 2: Ablation pipeline Qwen** | Bảng 3 cấu hình `qwen_*`: `qwen_default` **76.9%** tốt nhất; `decompose` tăng `multi` **20% → 60%**; `verify` chậm (+3.8s) & giảm Accuracy (74.6%) | Biểu đồ cột so sánh 3 cấu hình |
-| 13 | **Hiệu năng theo loại câu hỏi & Tốc độ** | `factoid` 91.2% · `unanswerable` 90% · `number` 88% · `attachment` 70% · `multi` 60% · `table` 42.9%; nút thắt ở LLM 7B & rerank CPU | Biểu đồ cột ngang Accuracy vs Hit@5 |
-| 14 | **Phân tích lỗi tiêu biểu** | 3–4 ví dụ thật ngắn: `q_002` (bảng/đợt), `u_009` (bịa giờ hỏi đáp), `m_007` (verify sửa sai), `q_069` (nhầm năm) | Bảng 3 cột: Câu hỏi / Bot / Nguyên nhân |
-| 15 | **Hạn chế, Hướng cải tiến & Kết luận** | Hạn chế (bảng, PDF scan, CPU rerank, cắt context 6k khi chấm); Smart Routing (API nhẹ tách câu + Qwen 7B câu thường + API mạnh câu bảng); câu chốt | Bảng 3 dòng Smart Routing |
+| 11 | **Kết quả 1: Ablation tầng Tìm kiếm** | Bảng 4 cấu hình `retr_*`: Vector 92.7% yếu nhất; Hybrid MRR cao nhất **0.916**; Rerank tăng `table` Hit@1 **+14.3%** (tốc độ `0.13s → 2.40s`) | `fig6_retrieval_ablation.png` |
+| 12 | **Kết quả 2: Ablation pipeline Qwen (RTX 4060)** | Bảng 3 cấu hình `qwen_*`: `qwen_default` **75.4%** (`6.72s`) tốt nhất; `decompose` tăng `multi` **10% → 40%** (`Rec@5 70% → 100%`); `verify` chậm (`8.05s`) & giảm Accuracy (`73.8%`) | `fig7_qwen_ablation.png` |
+| 13 | **Hiệu năng theo loại câu hỏi & Tốc độ** | `factoid` 91.2% · `unanswerable` 90% · `number` 88% · `attachment` 70% · `table` 42.9% · `multi` 40.0%; tốc độ thực tế 4–7s/câu | `fig8_hit_vs_accuracy.png` |
+| 14 | **Phân tích lỗi tiêu biểu** | 4 ví dụ thật: `q_002` (bảng/đợt), `u_009` (bịa giờ hội thảo), `m_007` (verify sửa sai UNC Charlotte → Florida), `q_069` (nhầm năm) | Bảng 3 cột: Câu hỏi / Bot / Nguyên nhân |
+| 15 | **Hạn chế, Hướng cải tiến & Kết luận** | Hạn chế (bảng, PDF scan, cắt context 6k khi chấm); Smart Routing (API nhẹ tách câu + Qwen 7B RTX 4060 câu thường + API mạnh câu bảng) | Bảng 3 dòng Smart Routing |
 
 ### 10.2. 8 câu hỏi giảng viên hay hỏi & cách trả lời ngắn gọn
 
@@ -331,14 +327,14 @@ Sinh từ snapshot cố định `data/hust.db` (407 bài / 3.215 đoạn), cố 
 2. **Tại sao BM25 lại có Hit@5 (98.2%) cao hơn nhẹ Hybrid (97.3%) và cao hơn hẳn Vector (92.7%)?**
    → Chỉ hơn đúng **1 câu** (`108/110` vs `107/110`) vì tin tức đại học giàu tên riêng, mã ngành, số liệu mà BM25 (nhờ `pyvi` `word+syllable` + `number_tokens`) khớp rất mạnh. Tuy nhiên Hybrid lại **xếp hạng 1 tốt hơn** (`MRR 0.916` vs `0.908`, `factoid` Hit@1 `97.1%` vs `94.1%`) và `multi` Recall@5 cao hơn (`70%` vs `60%`).
 3. **Tại sao không dùng F1/ROUGE/BLEU để chấm mà phải dùng LLM-as-a-Judge?**
-   → Tiếng Việt diễn đạt rất đa dạng; bot trả lời đúng đầy đủ nhưng dài hơn đáp án chuẩn nên Token F1 chỉ ~`0.52` dù Accuracy là `76.9%`. Chúng em **kết hợp cả hai**: chỉ số tự động cho tìm kiếm/số/trích dẫn + **OpenAI `gpt-6.1-terra`** (khác họ model với Qwen 7B) chấm ngữ nghĩa `0/1/2` để tránh thiên vị tự chấm.
+   → Tiếng Việt diễn đạt rất đa dạng; bot trả lời đúng đầy đủ nhưng dài hơn đáp án chuẩn nên Token F1 chỉ ~`0.52` dù Accuracy là `75.4%`. Chúng em **kết hợp cả hai**: chỉ số tự động cho tìm kiếm/số/trích dẫn + **OpenAI `gpt-6.1-terra`** (khác họ model với Qwen 7B) chấm ngữ nghĩa `0/1/2` để tránh thiên vị tự chấm.
 4. **Sao lại dùng cùng 1 model Qwen chạy 3 lần (`default`, `nodecompose`, `verify`)?**
-   → Đó là *Ablation Study*: bật/tắt đúng 1 công tắc mỗi lần để đo đóng góp thực tế của từng thành phần, chứng minh `decompose` giúp `multi` tăng gấp 3 (`20% → 60%`) còn `verify` không hiệu quả trên model 7B (`76.9% → 74.6%`).
-5. **Tại sao `Hit@5` lên tới 97% mà `Accuracy` chỉ đạt 76.9%?**
-   → `Hit@5` đo ở mức *tìm trúng bài viết*, còn khoảng hụt ~20% chủ yếu rơi vào nhóm **`table` (42.9%)** và **`attachment` (70%)**: bảng/PDF dài bị cắt nhiều đoạn hoặc Qwen 7B nhầm dòng, nhầm đợt tuyển sinh/năm gần giống nhau (vd. `q_002`, `q_089`).
+   → Đó là *Ablation Study*: bật/tắt đúng 1 công tắc mỗi lần để đo đóng góp thực tế của từng thành phần, chứng minh `decompose` giúp `multi` tăng gấp 4 (`10% → 40%`, `Rec@5 70% → 100%`) còn `verify` không hiệu quả trên model 7B (`75.4% → 73.8%`).
+5. **Tại sao `Hit@5` lên tới 97.3% mà `Accuracy` chỉ đạt 75.4%?**
+   → `Hit@5` đo ở mức *tìm trúng bài viết*, còn khoảng hụt ~22% chủ yếu rơi vào nhóm **`table` (42.9%)** và **`multi` (40.0%)**: bảng/PDF dài bị cắt nhiều đoạn hoặc Qwen 7B nhầm dòng, nhầm đợt tuyển sinh/năm gần giống nhau (vd. `q_002`, `q_089`).
 6. **Vì sao không tách câu hỏi bằng code regex thay vì LLM?**
    → Vì chữ `"và"` trong tiếng Việt thường nằm trong tên đơn vị (*"Khoa học và Công nghệ"*, *"Toán ứng dụng và Tin học"*) hoặc nối 2 thuộc tính của cùng 1 đối tượng; cắt chuỗi cơ học còn làm mất chủ ngữ ở vế sau. Hướng cải tiến là lọc tên đơn vị bằng code kết hợp model API nhẹ tách câu.
-7. **Tại sao `retr_hybrid` trên laptop (3.46s) lại nhanh hơn `retr_bm25` trên Colab GPU T4 (5.54s)?**
-   → Vì mã nguồn gốc trong `rag/index.py` đang gán cứng `device="cpu"` cho cả embedding và cross-encoder reranker (chỉ Ollama chạy trên GPU T4), nên Colab phải chạy reranker trên CPU ảo yếu hơn CPU laptop.
+7. **Tại sao `e5-small` và `CrossEncoder` trong `rag/index.py` lại để `device="cpu"` dù máy có RTX 4060 8 GB?**
+   → Vì `qwen2.5:7b` bản lượng tử hoá Q4\_K\_M cùng KV cache đã dùng khoảng 5,0–6,5 GB VRAM; để hai model tìm kiếm chạy trên CPU giúp chừa trọn 8 GB VRAM cho Ollama chạy `100% GPU` ổn định (~4,3–6,7s/câu) mà không bị tràn VRAM khi chạy cùng trình duyệt hoặc phần mềm quay màn hình.
 8. **Nếu cho cải thiện tiếp 1 việc để tăng điểm mạnh nhất với chi phí thấp nhất, nhóm làm gì?**
-   → Kết hợp 2 việc: **(1)** đổi reranker sang tự dùng GPU (hoặc tắt trên máy yếu) để giảm độ trễ tìm kiếm từ ~5s xuống `< 0.5s`, và **(2)** áp dụng **Smart Routing** — giữ Qwen 7B local (\$0) cho câu thường (`88–91%`), chỉ đẩy ~16–20% câu liên quan **bảng số liệu** sang model API mạnh hơn.
+   → Áp dụng **Smart Routing**: giữ Qwen 2.5 7B local trên RTX 4060 (\$0) cho câu thường (`88–91%`), dùng model API nhẹ cho bước tách câu hỏi sau khi lọc tên đơn vị, và chỉ đẩy ~16–20% câu liên quan **bảng số liệu dài** sang model API mạnh hơn.
