@@ -105,6 +105,9 @@ class JudgeLLM:
             kw["max_tokens"] = max_tokens
         if not self._omit_temperature and temperature is not None:
             kw["temperature"] = temperature
+        effort = os.getenv("JUDGE_REASONING_EFFORT", "").strip()
+        if effort:
+            kw["extra_body"] = {"reasoning_effort": effort}
         return kw
 
     def chat(self, prompt, system=None, temperature=0.0, max_tokens=800):
