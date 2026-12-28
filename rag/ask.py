@@ -37,7 +37,7 @@ Quy tắc bắt buộc:
 7. Đoạn có dòng "Nguồn: tệp đính kèm ..." là nội dung file đính kèm của bài viết đó; vẫn trích dẫn bằng số [n] như các đoạn khác."""
 
 CONDENSE_PROMPT = """Dưới đây là lịch sử hội thoại và một câu hỏi tiếp theo. Hãy viết lại câu hỏi tiếp theo thành MỘT câu hỏi độc lập, đầy đủ chủ ngữ, hiểu được mà không cần đọc lịch sử (thay "ông ấy", "sự kiện đó", "còn ... thì sao" bằng tên cụ thể). Nếu câu hỏi đã độc lập thì chép lại nguyên văn.
-Chỉ in câu hỏi đã viết lại, không giải thích.
+Chỉ in ĐÚNG 1 dòng là câu hỏi đó; không giải thích, không thêm lời mở đầu như "Câu hỏi đã độc lập:" hay "Câu hỏi đã viết lại:".
 
 Lịch sử:
 {history}
@@ -194,9 +194,13 @@ class RAG:
         h = "\n".join(f"Người dùng: {t['question']}\nTrợ lý: {strip_sources(t.get('answer', ''))[:600]}"
                       for t in turns)
         out = llm.chat([{"role": "user", "content": CONDENSE_PROMPT.format(history=h, q=question)}],
-                       temperature=0, max_tokens=200).strip().strip('"')
-        out = out.splitlines()[0].strip() if out else ""
-        return out if len(out.split()) >= 3 else question
+                       temperature=0, max_tokens=200).strip()
+        lines = [ln.strip().strip('"“”') for ln in out.splitlines() if ln.strip()]
+        # Bỏ dòng lời mở đầu kiểu "Câu hỏi đã độc lập, chép lại nguyên văn:" nếu model tự thêm
+        cleaned = [ln for ln in lines if not (ln.endswith(":") and len(ln.split()) <= 12)]
+        cand = cleaned[-1] if cleaned else ""
+        cand = re.sub(r"^(?:câu hỏi(?:\s+đã)?\s+(?:viết lại|độc lập)[^:]*:\s*)", "", cand, flags=re.I).strip().strip('"“”')
+        return cand if len(cand.split()) >= 3 else question
 
     @staticmethod
     def sub_queries(llm, question, decompose):
