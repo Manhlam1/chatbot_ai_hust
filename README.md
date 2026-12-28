@@ -128,7 +128,7 @@ Tóm tắt kết quả chính (chi tiết và hướng dẫn chạy lại xem t�
 
 Cùng cấu hình truy xuất `hybrid + rerank + decompose` trên bộ 130 câu hỏi (`eval/results_deepseek/report.md` và `eval/results_qwen4/report.md`):
 
-| Chỉ tiêu | `Qwen2.5-7B` (Ollama, RTX 4060) | `DeepSeek V4.1 Flash` (API)* | `Qwen 4 (35B-A3B)` (Ollama, A100) |
+| Chỉ tiêu | `Qwen2.5-7B` (Ollama, RTX 4060) | `DeepSeek V4.1 Flash` (API)* | `Qwen 4 (35B-A3B)` (Ollama, RTX PRO 6000) |
 |---|---:|---:|---:|
 | Đúng đủ ý (`corr=2`, 130 câu) | 75,4% (98/130) | **86,2% (112/130)** | 85,4% (111/130) |
 | Correctness (`0–1`) | 78,5% | 86,5% | **86,9%** |
@@ -192,7 +192,7 @@ Các tham số nằm trong `.env` (xem đầy đủ ở [`.env.example`](.env.ex
 │   ├── data/               bộ 130 câu hỏi kiểm thử (testset.jsonl, testset_meta.json)
 │   ├── results/            báo cáo tổng hợp 7 cấu hình Qwen2.5-7B & truy xuất
 │   ├── results_deepseek/   báo cáo đối chiếu DeepSeek V4.1 Flash (API)
-│   ├── results_qwen4/      báo cáo đối chiếu Qwen 4 (35B-A3B, Ollama A100)
+│   ├── results_qwen4/      báo cáo đối chiếu Qwen 4 (35B-A3B, Ollama RTX PRO 6000)
 │   ├── gen_testset.py      sinh bộ câu hỏi phân tầng từ hust.db
 │   ├── run_eval.py         chạy đánh giá từng cấu hình hoặc --retrieval-only
 │   ├── judge.py            chấm chỉ số tự động và LLM chấm điểm
