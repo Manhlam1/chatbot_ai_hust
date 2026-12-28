@@ -74,6 +74,17 @@ ollama pull qwen2.5:7b
 ollama serve
 ```
 
+Hoặc kết nối tới máy chủ Ollama chạy từ xa (ví dụ chạy `qwen4` trên Google Colab rồi mở đường hầm Cloudflare tới cổng `11434`), điền vào `.env`:
+
+```ini
+LLM_PROVIDER=ollama
+OLLAMA_BASE_URL=https://<link-tunnel>.trycloudflare.com/v1
+OLLAMA_MODEL=qwen4
+OLLAMA_REASONING_EFFORT=none
+```
+
+> **Lưu ý:** Link đường hầm chỉ hoạt động trong lúc phiên Colab còn mở. Sau khi tắt Colab để quay về chạy `qwen2.5:7b` cục bộ, nhớ đổi lại `OLLAMA_BASE_URL=http://localhost:11434/v1`, `OLLAMA_MODEL=qwen2.5:7b` và bỏ trống `OLLAMA_REASONING_EFFORT=` trong `.env`.
+
 Hoặc dùng API tương thích OpenAI (máy không có GPU), điền vào `.env`:
 
 ```ini
