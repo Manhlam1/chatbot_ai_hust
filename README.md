@@ -122,7 +122,28 @@ Tóm tắt kết quả chính (chi tiết và hướng dẫn chạy lại xem t�
 | `retr_bm25` | — | 98,2% | 88,2% | 0,908 | 1,88 s |
 | `retr_vector` | — | 92,7% | 78,2% | 0,852 | 1,61 s |
 
-Ở cấu hình mặc định, hệ thống từ chối đúng 18/20 câu không có đáp án (gồm 5/5 câu ngoài phạm vi và 13/15 câu `near_miss`). Chạy nhanh unit test và vẽ lại bộ biểu đồ:
+Ở cấu hình mặc định, hệ thống từ chối đúng 18/20 câu không có đáp án (gồm 5/5 câu ngoài phạm vi và 13/15 câu `near_miss`).
+
+### Đối chiếu thêm mô hình LLM (`Qwen2.5-7B` vs `DeepSeek V4.1 Flash` vs `Qwen 4`)
+
+Cùng cấu hình truy xuất `hybrid + rerank + decompose` trên bộ 130 câu hỏi (`eval/results_deepseek/report.md` và `eval/results_qwen4/report.md`):
+
+| Chỉ tiêu | `Qwen2.5-7B` (Ollama, RTX 4060) | `DeepSeek V4.1 Flash` (API)* | `Qwen 4 (35B-A3B)` (Ollama, A100) |
+|---|---:|---:|---:|
+| Đúng đủ ý (`corr=2`, 130 câu) | 75,4% (98/130) | **86,2% (112/130)** | 85,4% (111/130) |
+| Correctness (`0–1`) | 78,5% | 86,5% | **86,9%** |
+| Faithfulness (`0–1`) | 76,2% | **94,2%** | 90,4% |
+| Nhóm bảng (`table`, 21 câu) | 42,9% (9/21) | **81,0% (17/21)** | **81,0% (17/21)** |
+| Tệp đính kèm (`attachment`, 20 câu) | 70,0% (14/20) | **75,0% (15/20)** | **75,0% (15/20)** |
+| Nhiều ý (`multi`, 10 câu) | 40,0% (4/10) | 40,0% (4/10) | **70,0% (7/10)** |
+| Không có đáp án (20 câu) | 90,0% (18/20) | **100,0% (20/20)** | 95,0% (19/20) |
+| Từ chối nhầm (110 câu) | **7,3% (8/110)** | 11,8% (13/110) | **7,3% (8/110)** |
+| Refusal F1 | 78,3% | 75,5% | **80,9%** |
+| Thời gian TB / câu | 6,72 s | 6,84 s | **4,51 s** |
+
+*\*Lưu ý: `Qwen2.5-7B` và `Qwen 4` chạy trên cùng kho dữ liệu 407 bài / 3.215 đoạn (kiểm định McNemar hai phía: Qwen 4 vượt Qwen2.5-7B với $p = 0,015$ trên toàn bộ 130 câu và $p = 0,021$ ở nhóm bảng); `DeepSeek V4.1 Flash` chạy trên bản dữ liệu cập nhật sau gồm 444 bài / 3.363 đoạn.*
+
+Chạy nhanh unit test và vẽ lại bộ biểu đồ:
 
 ```powershell
 python eval/test_metrics.py
@@ -137,6 +158,7 @@ Các tham số nằm trong `.env` (xem đầy đủ ở [`.env.example`](.env.ex
 |---|---|---|
 | `LLM_PROVIDER` | Nhà cung cấp LLM mặc định: `ollama` / `api` | `ollama` |
 | `OLLAMA_MODEL`, `OLLAMA_NUM_CTX` | Tên mô hình Ollama và độ dài ngữ cảnh | `qwen2.5:7b`, `8192` |
+| `OLLAMA_REASONING_EFFORT` | Tắt/giới hạn thinking trên Ollama cho Qwen 3/4 (`none`, `low`…) | trống |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | API tương thích OpenAI cho chatbot | trống |
 | `JUDGE_BASE_URL`, `JUDGE_API_KEY`, `JUDGE_MODEL` | API cho bước sinh test và chấm điểm `eval/` | rơi về `LLM_*` |
 | `RETRIEVAL_MODE`, `RERANK`, `TOP_K` | Chế độ tìm kiếm (`vector`/`bm25`/`hybrid`), bật rerank, số đoạn | `hybrid`, `true`, `5` |
@@ -168,7 +190,9 @@ Các tham số nằm trong `.env` (xem đầy đủ ở [`.env.example`](.env.ex
 ├── eval/
 │   ├── README.md           hướng dẫn chi tiết bộ đánh giá ba tầng
 │   ├── data/               bộ 130 câu hỏi kiểm thử (testset.jsonl, testset_meta.json)
-│   ├── results/            báo cáo tổng hợp (report.md, summary.json)
+│   ├── results/            báo cáo tổng hợp 7 cấu hình Qwen2.5-7B & truy xuất
+│   ├── results_deepseek/   báo cáo đối chiếu DeepSeek V4.1 Flash (API)
+│   ├── results_qwen4/      báo cáo đối chiếu Qwen 4 (35B-A3B, Ollama A100)
 │   ├── gen_testset.py      sinh bộ câu hỏi phân tầng từ hust.db
 │   ├── run_eval.py         chạy đánh giá từng cấu hình hoặc --retrieval-only
 │   ├── judge.py            chấm chỉ số tự động và LLM chấm điểm

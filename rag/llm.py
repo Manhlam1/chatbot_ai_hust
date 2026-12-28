@@ -1,6 +1,7 @@
 """Gọi LLM qua endpoint tương thích OpenAI: 'ollama' (Qwen local) hoặc 'api' (LLM_BASE_URL/KEY/MODEL).
 "openai" là tên cũ của 'api'. Mặc định theo LLM_PROVIDER, ghi đè bằng --provider hoặc menu web.
 """
+import re
 import sys
 import threading
 from pathlib import Path
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config  # noqa: E402
 
 ALIASES = {"openai": "api", "qwen": "ollama", "local": "ollama"}
+_THINK_RE = re.compile(r"<think>.*?</think>\s*", flags=re.S)
 
 
 def normalize(provider):
@@ -56,7 +58,12 @@ class LLM:
                   temperature=config.LLM_TEMPERATURE if temperature is None else temperature)
         if self.provider == "ollama":
             # Ngữ cảnh mặc định của Ollama có thể chỉ 2048-4096 token -> prompt dài bị cắt âm thầm.
-            kw["extra_body"] = {"options": {"num_ctx": config.OLLAMA_NUM_CTX}}
+            extra = {"options": {"num_ctx": config.OLLAMA_NUM_CTX}}
+            if config.OLLAMA_REASONING_EFFORT:
+                extra["reasoning_effort"] = config.OLLAMA_REASONING_EFFORT
+            kw["extra_body"] = extra
+        elif config.LLM_REASONING_EFFORT:
+            kw["extra_body"] = {"reasoning_effort": config.LLM_REASONING_EFFORT}
         return kw
 
     def _error(self, e):
@@ -70,7 +77,8 @@ class LLM:
             resp = self.client.chat.completions.create(**self._kwargs(messages, temperature, max_tokens))
         except Exception as e:
             raise self._error(e) from None
-        return (resp.choices[0].message.content or "").strip()
+        text = (resp.choices[0].message.content or "").strip()
+        return _THINK_RE.sub("", text).strip()
 
     def stream(self, messages, temperature=None, max_tokens=800):
         try:

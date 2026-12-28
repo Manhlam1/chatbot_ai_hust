@@ -17,6 +17,7 @@ logs/
 # Gói nộp Google Drive & kết quả thô từng lần chạy eval (giữ lại report.md / summary.json)
 submission_drive/
 eval/results/*/
+eval/results_*/*/
 
 # IDE / hệ điều hành
 .vscode/

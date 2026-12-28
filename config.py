@@ -123,9 +123,11 @@ LLM_PROVIDER = _get("LLM_PROVIDER", "ollama").lower()
 OLLAMA_BASE_URL = _get("OLLAMA_BASE_URL", "http://localhost:11434/v1")
 OLLAMA_MODEL = _get("OLLAMA_MODEL", "qwen2.5:7b")
 OLLAMA_NUM_CTX = int(_get("OLLAMA_NUM_CTX", 8192))
+OLLAMA_REASONING_EFFORT = _get("OLLAMA_REASONING_EFFORT", "").strip()
 LLM_BASE_URL = _get("LLM_BASE_URL", "")
 LLM_API_KEY = _get("LLM_API_KEY", "")  # KHÔNG in giá trị này ra màn hình
 LLM_MODEL = _get("LLM_MODEL", "")
+LLM_REASONING_EFFORT = _get("LLM_REASONING_EFFORT", "").strip()
 LLM_TEMPERATURE = float(_get("LLM_TEMPERATURE", 0.1))
 LLM_TIMEOUT = float(_get("LLM_TIMEOUT", 300))
 

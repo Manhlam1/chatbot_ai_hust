@@ -90,3 +90,10 @@ Các lệnh sinh bộ test, chạy bot và chấm điểm đều có `--resume` 
 2. Prompt sinh bộ test cấm các cụm "gần đây", "năm nay", "sắp tới" vì `SYSTEM_PROMPT` có gắn ngày hiện tại (`date.today()`), câu hỏi kiểu đó sẽ phụ thuộc ngày chạy.
 3. Dùng mô hình khác họ (`gpt-6.1-terra`) chấm câu trả lời của `Qwen2.5-7B`. Lưu ý cùng mô hình này cũng sinh bộ 130 câu hỏi và chưa có đối chiếu chấm thủ công, nên điểm chấm tự động là ước lượng ban đầu; ngoài ra `run_eval.py` đang cắt ngữ cảnh lưu cho judge ở mức 6.000 ký tự (`MAX_CONTEXT_CHARS`).
 4. Với GPU 8 GB: trong `rag/index.py`, `e5-small` và `CrossEncoder` chạy trên CPU để dành VRAM cho Ollama (`qwen2.5:7b` chiếm khoảng 4,7–6,5 GB). Nếu vừa chạy vừa quay màn hình (OBS) thì có thể hạ `OLLAMA_NUM_CTX=4096` trong `.env` để giữ trạng thái `100% GPU`.
+
+## 5. Đối chiếu mở rộng với DeepSeek V4.1 Flash và Qwen 4
+
+Ngoài 7 cấu hình chính trên `Qwen2.5-7B`, repo lưu thêm 2 báo cáo đối chiếu mô hình sinh ở cùng chế độ `hybrid + rerank + decompose`:
+
+- `eval/results_deepseek/`: `api:deepseek-v4.1-flash-1214-free` (snapshot 444 bài / 3.363 đoạn) — đạt **86,2% (112/130)**, nhóm bảng **81,0% (17/21)**, Faithfulness **94,2%**, từ chối đúng **20/20** (0 ca bịa), từ chối nhầm **13/110 (11,8%)**, thời gian TB **6,84 s**.
+- `eval/results_qwen4/`: `ollama:qwen4` (`Qwen4-35B-A3B` chạy với `OLLAMA_REASONING_EFFORT=none` trên GPU A100, cùng snapshot 407 bài / 3.215 đoạn với `qwen_default`) — đạt **85,4% (111/130)** (vượt `qwen_default` có ý nghĩa thống kê với McNemar hai phía $p = 0,0146$), nhóm bảng **81,0% (17/21)** ($p = 0,0215$), nhóm nhiều ý **70,0% (7/10)**, tệp đính kèm **75,0% (15/20)**, không có đáp án **95,0% (19/20)**, từ chối nhầm **8/110 (7,3%)**, Refusal F1 **80,9%**, Faithfulness **90,4%**, thời gian TB **4,51 s**.
